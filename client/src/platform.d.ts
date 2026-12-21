@@ -20,6 +20,9 @@ declare global {
       restartOverlay?: () => Promise<Partial<MaraDesktopStatus>>;
       connectLive?: (username: string) => Promise<{ connected: boolean; username?: string; roomId?: string; error?: string }>;
       disconnectLive?: () => Promise<{ connected: boolean }>;
+      getGifts?: (username: string) => Promise<{ ok: boolean; gifts?: Array<{ id: string; name: string; icon?: string; diamondCount?: number }>; error?: string }>;
+      getGiftConfig?: () => Promise<Record<string, { action: string; cards: number; queueMove: number; animation: string; response: boolean }>>;
+      setGiftConfig?: (config: Record<string, { action: string; cards: number; queueMove: number; animation: string; response: boolean }>) => Promise<{ ok: boolean }>;
       testEvent?: (kind: string) => Promise<{ ok: boolean; kind: string; timestamp: number }>;
       onEvent?: (callback: (payload: MaraLiveEvent) => void) => () => void;
     };

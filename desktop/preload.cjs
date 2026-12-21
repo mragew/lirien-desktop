@@ -6,6 +6,9 @@ contextBridge.exposeInMainWorld('maraDesktop', {
   restartOverlay: () => ipcRenderer.invoke('mara:restart-overlay'),
   connectLive: (username) => ipcRenderer.invoke('mara:connect-live', username),
   disconnectLive: () => ipcRenderer.invoke('mara:disconnect-live'),
+  getGifts: (username) => ipcRenderer.invoke('mara:get-gifts', username),
+  getGiftConfig: () => ipcRenderer.invoke('mara:get-gift-config'),
+  setGiftConfig: (config) => ipcRenderer.invoke('mara:set-gift-config', config),
   testEvent: (kind) => ipcRenderer.invoke('mara:test-event', kind),
   onEvent: (callback) => {
     const listener = (_event, payload) => callback(payload);

@@ -172,6 +172,9 @@ const plugins = [vitePluginPublicPlatformConfig(), react(), tailwindcss(), jsxLo
 
 export default defineConfig({
   plugins,
+  // Electron loads the production renderer through file:// inside app.asar.
+  // Relative URLs keep CSS, JS and generated config.js resolvable there.
+  base: "./",
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "client", "src"),

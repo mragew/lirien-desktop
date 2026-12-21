@@ -11,7 +11,8 @@ function createWindow() {
     minWidth: 1100,
     minHeight: 700,
     backgroundColor: '#080611',
-    title: 'MARA Desktop — AGEW MARK',
+    title: 'MARA : El Oráculo Digital de AGEW MARK',
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,

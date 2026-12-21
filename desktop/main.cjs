@@ -24,11 +24,9 @@ function createWindow() {
     return { action: 'deny' };
   });
 
-  if (isDev) {
-    win.loadFile(path.join(__dirname, '..', 'dist', 'public', 'index.html'));
-  } else {
-    win.loadFile(path.join(process.resourcesPath, 'dist', 'public', 'index.html'));
-  }
+  // electron-builder places the app files inside app.asar. The renderer build
+  // is therefore resolved relative to this file in both dev and packaged mode.
+  win.loadFile(path.join(__dirname, '..', 'dist', 'public', 'index.html'));
 }
 
 app.whenReady().then(async () => {

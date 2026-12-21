@@ -28,7 +28,7 @@ jobs:
       - name: Build web app
         run: pnpm build:static
       - name: Package Windows installer
-        run: pnpm exec electron-builder --win nsis --config electron-builder.yml
+        run: pnpm exec electron-builder --win nsis --config electron-builder.yml --publish never
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:

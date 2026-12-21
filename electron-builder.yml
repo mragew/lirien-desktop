@@ -1,0 +1,21 @@
+appId: com.agewmark.mara
+productName: MARA Desktop
+copyright: Copyright © 2026 AGEW MARK
+files:
+  - dist/**
+  - desktop/**
+  - package.json
+asar: true
+win:
+  target:
+    - nsis
+  artifactName: MARA-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: MARA Desktop
+directories:
+  output: release
+  buildResources: build

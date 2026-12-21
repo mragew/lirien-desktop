@@ -111,3 +111,11 @@ temp/
 
 # Manus version file (auto-generated, not part of source)
 client/public/__manus__/version.json
+
+# MARA desktop build and reference files
+release/
+reference-assets/
+drive-folder-files.json
+*.exe
+*.asar
+*.7z

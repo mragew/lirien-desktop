@@ -1,0 +1,37 @@
+name: Build MARA Desktop for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.0
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build web app
+        run: pnpm build:static
+      - name: Package Windows installer
+        run: pnpm exec electron-builder --win nsis --config electron-builder.yml
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mara-desktop-windows
+          path: release/*.exe
+          if-no-files-found: error

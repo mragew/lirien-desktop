@@ -13,7 +13,10 @@
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "db:migrate": "drizzle-kit migrate",
     "dev:static": "vite --host 0.0.0.0 --port ${PORT:-3000} --strictPort",
-    "build:static": "vite build"
+    "build:static": "vite build",
+    "desktop:dev": "pnpm build:static && electron desktop/main.cjs",
+    "desktop:build": "pnpm build:static && electron-builder --win nsis --config electron-builder.yml",
+    "desktop:pack": "electron-builder --dir --config electron-builder.yml"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1164.0",
@@ -94,6 +97,8 @@
     "add": "^2.0.6",
     "autoprefixer": "^10.4.20",
     "drizzle-kit": "^0.31.11",
+    "electron": "^39.8.10",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
     "pnpm": "10.18.0",
     "postcss": "^8.4.47",
@@ -105,5 +110,12 @@
     "vite": "^7.3.8",
     "vitest": "^4.1.12"
   },
-  "packageManager": "pnpm@10.18.0"
+  "packageManager": "pnpm@10.18.0",
+  "main": "desktop/main.cjs",
+  "description": "MARA Desktop — El Oráculo Digital de AGEW MARK",
+  "author": "AGEW MARK",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mragew/mara-desktop.git"
+  }
 }

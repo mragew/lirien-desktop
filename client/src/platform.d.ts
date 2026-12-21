@@ -7,16 +7,18 @@ declare global {
     overlayUrl: string;
     overlayRunning?: boolean;
     tiktokConnected?: boolean;
+    liveUsername?: string;
   }
-
+  interface MaraLiveEvent { type: string; data?: Record<string, unknown>; username?: string; timestamp: number; }
   interface Window {
-    __MANUS_CONFIG__?: {
-      projectId: string; oauthPortalUrl: string; apiUrl: string; apiBrowserKey: string;
-    };
+    __MANUS_CONFIG__?: { projectId: string; oauthPortalUrl: string; apiUrl: string; apiBrowserKey: string };
     maraDesktop?: {
       getStatus?: () => Promise<MaraDesktopStatus>;
       startOverlay?: () => Promise<Partial<MaraDesktopStatus>>;
+      connectLive?: (username: string) => Promise<{ connected: boolean; username?: string; roomId?: string; error?: string }>;
+      disconnectLive?: () => Promise<{ connected: boolean }>;
       testEvent?: (kind: string) => Promise<{ ok: boolean; kind: string; timestamp: number }>;
+      onEvent?: (callback: (payload: MaraLiveEvent) => void) => () => void;
     };
   }
 }

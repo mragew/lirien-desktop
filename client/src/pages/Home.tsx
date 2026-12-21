@@ -12,6 +12,7 @@ type MaraStatus = {
   overlayUrl: string;
   overlayRunning?: boolean;
   tiktokConnected?: boolean;
+  liveUsername?: string;
 };
 
 const events = [
@@ -29,6 +30,7 @@ const defaultStatus: MaraStatus = {
   overlayUrl: "http://127.0.0.1:8790/mara-overlay",
   overlayRunning: false,
   tiktokConnected: false,
+  liveUsername: "@mragew.games",
 };
 
 export default function Home() {
@@ -40,6 +42,8 @@ export default function Home() {
   const [status, setStatus] = useState<MaraStatus>(defaultStatus);
   const [testMessage, setTestMessage] = useState("");
   const [copied, setCopied] = useState(false);
+  const [liveInput, setLiveInput] = useState("@mragew.games");
+  const [connecting, setConnecting] = useState(false);
 
   useEffect(() => {
     const ticker = window.setInterval(() => setEventIndex((value) => (value + 1) % events.length), 4200);
@@ -49,8 +53,14 @@ export default function Home() {
     }, 4100);
     const splashTimer = window.setTimeout(() => setLoading(false), 1250);
     const desktop = window.maraDesktop;
-    if (desktop?.getStatus) desktop.getStatus().then((next) => setStatus({ ...defaultStatus, ...next }));
-    return () => { window.clearInterval(ticker); window.clearInterval(blinkTimer); window.clearTimeout(splashTimer); };
+    if (desktop?.getStatus) desktop.getStatus().then((next) => { setStatus({ ...defaultStatus, ...next }); if (next.liveUsername) setLiveInput(next.liveUsername); });
+    const unsubscribe = desktop?.onEvent?.((event) => {
+      const data = event.data || {};
+      if (event.type === "connection") { setStatus((previous) => ({ ...previous, tiktokConnected: Boolean(data.connected), liveUsername: data.username ? `@${String(data.username).replace(/^@/, "")}` : previous.liveUsername })); setTestMessage(data.connected ? `Conectado al LIVE de @${data.username}.` : "Conexión LIVE cerrada."); }
+      if (event.type === "connectionError" || event.type === "error") setTestMessage(String(data.message || "TikTok no respondió al conectar."));
+      if (["chat", "gift", "follow", "like", "share"].includes(event.type)) { setEventIndex((value) => (value + 1) % events.length); setTestMessage(`Evento recibido: ${event.type.toUpperCase()}.`); }
+    });
+    return () => { unsubscribe?.(); window.clearInterval(ticker); window.clearInterval(blinkTimer); window.clearTimeout(splashTimer); };
   }, []);
 
   const currentEvent = useMemo(() => events[eventIndex], [eventIndex]);
@@ -74,12 +84,22 @@ export default function Home() {
     window.setTimeout(() => setCopied(false), 1800);
   };
 
+  const connectLive = async () => {
+    setConnecting(true);
+    const result = await window.maraDesktop?.connectLive?.(liveInput);
+    setConnecting(false);
+    if (result?.connected) { const username = `@${String(result.username || liveInput).replace(/^@/, "")}`; setStatus((previous) => ({ ...previous, tiktokConnected: true, liveUsername: username })); setTestMessage(`LIVE detectado: ${username}.`); }
+    else if (result?.error) setTestMessage(result.error);
+  };
+
+  const disconnectLive = async () => { await window.maraDesktop?.disconnectLive?.(); setStatus((previous) => ({ ...previous, tiktokConnected: false })); setTestMessage("Conexión LIVE desconectada."); };
+
   if (loading) {
     return (
       <main className="mara-splash">
         <div className="splash-grid" />
         <div className="splash-card">
-          <div className="splash-logo"><img src="./assets/branding/agew-mark-logo-black.png" alt="AGEW MARK" /></div>
+          <div className="splash-logo splash-logo-final"><img src="./assets/branding/mara-logo-final.jpg" alt="AGEW MARK" /></div>
           <div className="splash-orb"><Sparkles size={27} /></div>
           <p className="splash-eyebrow">AGEW MARK PRESENTA</p>
           <h1>MARA</h1>
@@ -94,15 +114,15 @@ export default function Home() {
   return (
     <main className="mara-app">
       <header className="mara-header">
-        <div className="brand-plate"><img src="./assets/branding/agew-mark-logo-black.png" alt="AGEW MARK" /></div>
+        <div className="brand-plate brand-plate-final"><img src="./assets/branding/mara-logo-final.jpg" alt="AGEW MARK" /></div>
         <div><h1>MARA : El Oráculo Digital</h1><p>de AGEW MARK</p></div>
-        <div className={`live-pill ${status.tiktokConnected ? "connected" : ""}`}><Radio size={14} /> {status.tiktokConnected ? "TIKTOK CONECTADO" : "MARA DESKTOP · 1.0.2"}</div>
+        <div className={`live-pill ${status.tiktokConnected ? "connected" : ""}`}><Radio size={14} /> {status.tiktokConnected ? `LIVE ${status.liveUsername}` : "LIVE DESCONECTADO"}</div>
         <button className="settings-button" onClick={() => setSettingsOpen(true)}><Settings size={16} /> CONFIGURACIÓN</button>
       </header>
 
       <section className="mara-workspace">
         <aside className="chat-zone">
-          <div className="section-label"><Users size={15} /> CHAT DE TIKTOK LIVE <span className="mini-status"><span /> ESPERANDO</span></div>
+          <div className="section-label"><Users size={15} /> CHAT DE TIKTOK LIVE <span className="mini-status"><span className={status.tiktokConnected ? "status-dot-on" : ""} /> {status.tiktokConnected ? "CONECTADO" : "ESPERANDO"}</span></div>
           <div className="chat-placeholder"><WifiOff size={18} /><span>Conecta TikTok LIVE para recibir<br />chat, seguidores, taps y regalos.</span></div>
           <div className="chat-lines"><span><b>@carlosm</b> ¿Cómo va mi empresa?</span><span><b>@sofi.yang</b> gracias MARA</span><span><b>@luisortiz</b> hola a todos</span></div>
           <button className="outline-action" onClick={() => setSettingsOpen(true)}><Link2 size={14} /> CONFIGURAR TIKTOK LIVE</button>
@@ -112,7 +132,7 @@ export default function Home() {
           <div className={`holo-aura ${blink ? "holo-flash" : ""}`} /><div className="orbit orbit-one" /><div className="orbit orbit-two" />
           <div className="stage-chip"><Sparkles size={13} /> HOLOGRAMA ACTIVO</div>
           <img className={`mara-portrait ${blink ? "mara-blink" : ""}`} src="./assets/references/mara-character-reference.png" alt="MARA, androide holográfica de AGEW MARK" />
-          <div className="stage-caption"><Sparkles size={14} /> MARA EN VIVO · @agewmark7</div>
+          <div className="stage-caption"><Sparkles size={14} /> MARA EN VIVO · {status.liveUsername || "@mragew.games"}</div>
         </section>
 
         <aside className="results-zone">
@@ -136,12 +156,12 @@ export default function Home() {
         <section className="settings-panel" onClick={(event) => event.stopPropagation()}>
           <div className="settings-head"><div><span className="eyebrow">CENTRO DE CONTROL</span><h2>Configuración de MARA</h2><p>Prepara la conexión con TikTok LIVE Studio desde el mismo programa.</p></div><button className="close-settings" onClick={() => setSettingsOpen(false)}><X size={19} /></button></div>
           <div className="connection-grid">
-            <div className="connection-card"><div className="connection-icon"><WifiOff size={18} /></div><div><b>TikTok LIVE</b><span className="state-off">Desconectado</span></div><button className="small-action" onClick={() => setTestMessage("El conector TikTok estará disponible en el siguiente módulo. El panel ya está preparado para recibirlo.")}><Zap size={14} /> Preparar conexión</button></div>
+            <div className="connection-card live-connection-card"><div className="connection-icon"><WifiOff size={18} /></div><div><b>TikTok LIVE</b><span className={status.tiktokConnected ? "state-on" : "state-off"}>{status.tiktokConnected ? `Conectado · ${status.liveUsername}` : "Desconectado"}</span></div><label className="live-user-label">USUARIO DEL LIVE<input value={liveInput} onChange={(event) => setLiveInput(event.target.value)} placeholder="@mragew.games" /></label><div className="connection-actions"><button className="small-action" onClick={connectLive} disabled={connecting}><Wifi size={14} /> {connecting ? "Conectando..." : "Conectar LIVE"}</button>{status.tiktokConnected && <button className="disconnect-action" onClick={disconnectLive}><WifiOff size={14} /> Desconectar</button>}</div></div>
             <div className="connection-card"><div className="connection-icon green"><Eye size={18} /></div><div><b>Overlay MARA</b><span className={status.overlayRunning ? "state-on" : "state-off"}>{status.overlayRunning ? "Activo" : "Detenido"}</span></div><button className="small-action" onClick={startOverlay}><Play size={14} /> Iniciar overlay</button></div>
           </div>
           <div className="url-box"><div><span className="eyebrow">FUENTE WEB PARA TIKTOK LIVE STUDIO</span><strong>{status.overlayUrl}</strong><p>En TikTok LIVE Studio agrega una fuente web y pega esta dirección.</p></div><button onClick={copyOverlay}>{copied ? <Check size={16} /> : <Clipboard size={16} />} {copied ? "COPIADA" : "COPIAR"}</button></div>
           <div className="test-section"><div className="eyebrow">PRUEBAS DE MARA</div><p>Verifica la interfaz antes de conectar una transmisión real.</p><div className="test-buttons"><button onClick={() => testEvent("chat")}>Probar chat</button><button onClick={() => testEvent("seguidor")}>Probar seguidor</button><button onClick={() => testEvent("regalo")}>Probar regalo</button><button onClick={() => testEvent("carta")}>Probar carta</button></div></div>
-          <div className="settings-note"><Info size={16} /><span>Esta versión ya deja listo el canal visual y el overlay. El conector de eventos de TikTok se integrará sobre este panel para que MARA reciba el chat sin usar una aplicación externa.</span></div>
+          <div className="settings-note"><Info size={16} /><span>MARA observa el LIVE del usuario indicado y recibe sus eventos. Para probar usa <b>@mragew.games</b>; no necesitas iniciar sesión ni introducir una contraseña dentro de MARA.</span></div>
         </section>
       </div>}
     </main>

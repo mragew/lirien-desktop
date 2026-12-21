@@ -26,3 +26,40 @@
 @media(max-width:1200px){.admin-layout{grid-template-columns:minmax(430px,1fr) 290px}.admin-controls{max-height:calc(100vh - 120px)}}
 @media(max-width:860px){.admin-layout{grid-template-columns:1fr}.admin-preview{grid-column:1;grid-row:1}.admin-controls{grid-column:1;grid-row:2;max-height:none}.admin-telemetry{grid-column:1;grid-row:3}.mara-overlay-scene{padding:4.5% 5%;}.mara-overlay-scene:before{display:none}}
 .gift-config-list{display:grid;gap:6px}.gift-config-row{border:1px solid #3f2b51;background:#110a18;border-radius:7px;padding:7px;display:grid;grid-template-columns:1fr auto;gap:5px;align-items:center}.gift-config-row label{font-size:9px;color:#c7aecf;display:grid;gap:3px}.gift-config-row small{color:#826b8d;font-size:8px}.gift-config-row select{grid-column:1/-1;background:#08060d;color:#e8d4f4;border:1px solid #54366d;border-radius:5px;padding:6px;font-size:9px}.gift-config-row select:focus{outline:none;border-color:#b476df}
+
+/* Lienzo vertical de referencia: no es una tarjeta; son bloques de escena sobre fondo transparente */
+.mara-overlay-scene{display:block;min-height:100vh;padding:0;background:transparent;position:relative}
+.mara-overlay-scene:before{width:38%;background:linear-gradient(90deg,transparent 0%,#09061108 70%,#5d3a7614 100%);border-right:1px solid #9a72b91f}
+.overlay-brand{position:absolute;left:39%;top:2.4%;width:57%;height:8%;padding:0 0 1.2%;display:flex;justify-content:center;text-align:center;gap:5px;border-bottom:1px solid #b88ddc66;background:transparent;z-index:3}
+.overlay-brand img{position:absolute;left:0;top:5%;width:clamp(16px,2.2cqw,34px);height:clamp(15px,2cqw,30px);opacity:.86;transform:none}
+.overlay-brand>div:nth-child(2){width:100%;padding:0 6%}
+.overlay-brand span{font-size:clamp(11px,2.25cqw,28px);line-height:1.1;text-align:center}
+.overlay-brand small{font-size:clamp(7px,1.1cqw,14px);text-align:center}
+.overlay-live-state{position:absolute;right:0;top:8%;font-size:clamp(6px,.8cqw,10px);padding:3px 5px}
+.overlay-hero{position:absolute;left:39%;top:11%;width:57%;height:37%;border-radius:16px;background:linear-gradient(180deg,#120b1e22,#05040b44);border:0;box-shadow:none}
+.overlay-mara{height:100%;width:auto;max-width:100%;object-fit:contain;object-position:center bottom}
+.overlay-aura{width:75%;height:80%}
+.overlay-chip{top:4%;left:3%;font-size:clamp(6px,.75cqw,10px);padding:3px 5px}
+.overlay-user{right:3%;bottom:3%}
+.overlay-user span{font-size:clamp(7px,1cqw,13px)}
+.overlay-user small{font-size:clamp(6px,.72cqw,10px)}
+.overlay-reading{position:absolute;left:40%;top:48%;width:56%;height:21%;display:grid;grid-template-columns:34% 66%;grid-template-rows:35% 65%;grid-template-areas:"question question" "card response";gap:5px}
+.overlay-question{grid-area:question;padding:5px 8px;display:flex;align-items:center;gap:7px}
+.overlay-question small{font-size:clamp(6px,.75cqw,10px);white-space:nowrap}
+.overlay-question strong{font-size:clamp(8px,1.1cqw,15px);margin:0}
+.overlay-question span{font-size:clamp(6px,.75cqw,10px);margin-left:auto}
+.overlay-card{grid-area:card;padding:4px;border-radius:4px}
+.overlay-card-glyph{font-size:clamp(24px,4.8cqw,62px)}
+.overlay-card span{font-size:clamp(6px,.75cqw,10px);margin-top:4px}
+.overlay-card b{font-size:clamp(6px,.8cqw,11px)}
+.overlay-response{grid-area:response;padding:7px 10px;border-radius:4px}
+.overlay-response h2{font-size:clamp(8px,1.05cqw,14px);margin-bottom:4px}
+.overlay-response p{font-size:clamp(7px,.92cqw,12px);line-height:1.25;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.overlay-ticker,.overlay-fan-ticker{position:absolute;left:39%;width:57%;height:3.3%;padding:0 7px;border-radius:2px;font-size:clamp(7px,.85cqw,11px);z-index:3}
+.overlay-ticker{top:70%}.overlay-fan-ticker{top:74%;font-size:clamp(6px,.76cqw,10px)}
+.overlay-footer{position:absolute;left:40%;top:79%;width:56%;height:18%;display:grid;grid-template-columns:65% 35%;gap:5px}
+.overlay-rules,.overlay-queue{padding:5px;gap:3px;border-radius:4px;overflow:hidden}
+.overlay-section-title{font-size:clamp(7px,.85cqw,11px);white-space:nowrap}
+.overlay-rules span,.overlay-queue span{font-size:clamp(6px,.72cqw,9px);line-height:1.2;white-space:nowrap}
+.overlay-queue span b{width:11px;height:11px;font-size:7px;flex:none}
+@media(max-width:860px){.mara-overlay-scene{display:block;padding:0}.mara-overlay-scene:before{display:block;width:0}.overlay-brand,.overlay-hero,.overlay-reading,.overlay-ticker,.overlay-fan-ticker,.overlay-footer{left:4%;width:92%}.overlay-footer{grid-template-columns:1fr 1fr}}

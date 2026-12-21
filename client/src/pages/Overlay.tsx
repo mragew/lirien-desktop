@@ -34,7 +34,7 @@ export default function Overlay({ preview = false, stateOverride }: { preview?: 
       <div className="overlay-scanline" />
       <header className="overlay-brand">
         <img src="./assets/branding/mara-logo-final.jpg" alt="AGEW MARK" />
-        <div><span>MARA : EL ORÁCULO DIGITAL</span><small>de AGEW MARK</small></div>
+        <div><span>MARA : El Oráculo Digital</span><small>de AGEW MARK · MARA EN VIVO · TikTok LIVE · {state.username}</small></div>
         <div className={`overlay-live-state ${connected ? "is-connected" : ""}`}><Radio size={14} /> {connectionLabel(state.connection)}</div>
       </header>
 
@@ -56,8 +56,8 @@ export default function Overlay({ preview = false, stateOverride }: { preview?: 
       <div className="overlay-fan-ticker"><Heart size={14} fill="currentColor" /><span>{state.fanTicker}</span></div>
 
       <footer className="overlay-footer">
-        <div className="overlay-rules"><div className="overlay-section-title"><Sparkles size={13} /> CUADRO DE LECTURAS</div><span>Seguidor · consejo breve</span><span>Rosita · 1 carta</span><span>Quiéreme · 2 cartas + Fan Club</span><span>Rosquilla · 2 cartas + 3 posiciones</span></div>
-        <div className="overlay-queue"><div className="overlay-section-title"><Users size={13} /> ÚLTIMOS SEIS</div>{state.queue.slice(0, 6).map((user, index) => <span key={`${user}-${index}`}><b>{index + 1}</b>{user}</span>)}</div>
+        <div className="overlay-rules"><div className="overlay-section-title"><Sparkles size={13} /> CUADRO DE LECTURAS</div><span>👤 SEGUIDOR · consejo breve</span><span>💗 1.000 TAPS · 1 carta</span><span>🌹 ROSITA · 1 carta</span><span>🫶 QUIÉREME · 2 cartas + Fan Club</span><span>❤️ CORAZÓN COREANO · 1 carta + 1 posición</span><span>🍩 ROSQUILLA · 2 cartas + 3 posiciones</span><span>💖 CORAZÓN CON LAS MANOS · 3 cartas + respuesta</span></div>
+        <div className="overlay-queue"><div className="overlay-section-title"><Users size={13} /> EN FILA</div>{state.queue.slice(0, 6).map((user, index) => <span key={`${user}-${index}`}><b>{index + 1}</b>{user}</span>)}</div>
       </footer>
     </main>
   );

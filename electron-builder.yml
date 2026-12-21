@@ -1,5 +1,5 @@
 appId: com.agewmark.mara
-productName: MARA - El Oráculo Digital de AGEW MARK
+productName: MARA-ADMIN - El Oráculo Digital de AGEW MARK
 copyright: Copyright © 2026 AGEW MARK
 files:
   - dist/**
@@ -11,13 +11,13 @@ win:
   icon: build/icon.ico
   target:
     - nsis
-  artifactName: MARA-Setup-${version}.${ext}
+  artifactName: MARA-ADMIN-Setup-${version}.${ext}
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: MARA - El Oráculo Digital de AGEW MARK
+  shortcutName: MARA-ADMIN - El Oráculo Digital de AGEW MARK
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
   installerHeaderIcon: build/icon.ico

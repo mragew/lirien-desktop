@@ -8,6 +8,8 @@ declare global {
     overlayRunning?: boolean;
     tiktokConnected?: boolean;
     liveUsername?: string;
+    connection?: "waiting" | "searching" | "connected" | "offline" | "ended" | "error" | "disconnected";
+    overlayPort?: number;
   }
   interface MaraLiveEvent { type: string; data?: Record<string, unknown>; username?: string; timestamp: number; }
   interface Window {
@@ -15,6 +17,7 @@ declare global {
     maraDesktop?: {
       getStatus?: () => Promise<MaraDesktopStatus>;
       startOverlay?: () => Promise<Partial<MaraDesktopStatus>>;
+      restartOverlay?: () => Promise<Partial<MaraDesktopStatus>>;
       connectLive?: (username: string) => Promise<{ connected: boolean; username?: string; roomId?: string; error?: string }>;
       disconnectLive?: () => Promise<{ connected: boolean }>;
       testEvent?: (kind: string) => Promise<{ ok: boolean; kind: string; timestamp: number }>;

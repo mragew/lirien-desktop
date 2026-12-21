@@ -6,63 +6,116 @@ const { TikTokLiveConnection, WebcastEvent, ControlEvent } = require('tiktok-liv
 
 let win;
 let overlayServer;
+let overlayListening = false;
 let liveConnection;
 let liveUsername = 'mragew.games';
 let tiktokConnected = false;
 const OVERLAY_PORT = 8790;
 
+const liveState = {
+  version: '1.0.4', connection: 'waiting', username: '@mragew.games', roomId: undefined,
+  viewerCount: 0, chat: [], queue: ['@carlosm', '@sofi.yang', '@luisortiz', '@mariana', '@diegom', '@valentina'],
+  ticker: 'MARA está lista para recibir el próximo evento del LIVE', fanTicker: 'FAN CLUB · Esperando nuevos miembros',
+  activeEvent: 'idle', activeUser: '@usuario', activeGift: '', cards: 0, readingTitle: 'ESPERANDO LECTURA',
+  readingText: 'Las preguntas generales pueden participar gratuitamente. Las cartas se activan mediante las dinámicas del LIVE, los taps o los regalos disponibles.',
+  animation: 'ambient', timestamp: Date.now(),
+};
+
 function rendererRoot() { return path.join(app.getAppPath(), 'dist', 'public'); }
 function mimeType(filePath) {
   const ext = path.extname(filePath).toLowerCase();
-  return ({ '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.ico':'image/x-icon', '.svg':'image/svg+xml', '.json':'application/json; charset=utf-8', '.woff2':'font/woff2' })[ext] || 'application/octet-stream';
+  return ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2' })[ext] || 'application/octet-stream';
 }
-function emit(type, data = {}) { win?.webContents.send('mara:event', { type, data, username: liveUsername, timestamp: Date.now() }); }
+function updateState(type, data = {}) {
+  const user = data.user || data.username || liveState.activeUser || '@usuario';
+  const eventMap = {
+    chat: { activeEvent: 'NUEVA CONSULTA', activeUser: user, ticker: `NUEVA CONSULTA · ${user} · ${data.comment || 'mensaje recibido'}`, cards: 0, readingTitle: 'CONSEJO BREVE', animation: 'scan' },
+    follow: { activeEvent: 'NUEVO SEGUIDOR', activeUser: user, ticker: `NUEVO SEGUIDOR · ${user}`, cards: 0, readingTitle: 'CONSEJO BREVE', animation: 'violet' },
+    like: { activeEvent: 'TAPS DEL LIVE', activeUser: user, ticker: `TAPS · ${user} · ${data.count || 1}`, cards: 0, animation: 'scan' },
+    gift: { activeEvent: String(data.gift || 'REGALO').toUpperCase(), activeUser: user, activeGift: data.gift || 'regalo', ticker: `${String(data.gift || 'REGALO').toUpperCase()} · ${user}`, cards: 1, readingTitle: 'UNA CARTA', animation: 'rose' },
+    member: { activeEvent: 'NUEVO MIEMBRO FAN CLUB', activeUser: user, fanTicker: `NUEVO MIEMBRO FAN CLUB · ${user}`, ticker: `QUIÉREME · ${user} · Fan Club`, cards: 2, readingTitle: 'DOS CARTAS', animation: 'heart' },
+    share: { activeEvent: 'NUEVO SHARE', activeUser: user, ticker: `NUEVO SHARE · ${user}`, animation: 'violet' },
+  };
+  if (eventMap[type]) Object.assign(liveState, eventMap[type]);
+  if (type === 'viewers') liveState.viewerCount = Number(data.count || 0);
+  if (type === 'chat' && data.comment) liveState.chat = [{ user, comment: data.comment }, ...liveState.chat].slice(0, 6);
+  if (['follow', 'gift', 'member'].includes(type) && user !== '@usuario') liveState.queue = [user, ...liveState.queue.filter((item) => item !== user)].slice(0, 6);
+  if (type === 'streamEnd') { liveState.connection = 'ended'; liveState.ticker = `LIVE FINALIZADO · ${liveUsername}`; liveState.animation = 'ambient'; }
+  liveState.timestamp = Date.now();
+}
+function emit(type, data = {}) { updateState(type, data); win?.webContents.send('mara:event', { type, data, username: liveUsername, timestamp: Date.now() }); }
+
+function serveFile(relativePath, response) {
+  const root = path.resolve(rendererRoot());
+  const filePath = path.resolve(root, `.${relativePath}`);
+  if (!filePath.startsWith(root)) { response.writeHead(403); response.end('Forbidden'); return; }
+  fs.readFile(filePath, (error, data) => {
+    if (error) { response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); response.end('MARA overlay resource not found'); return; }
+    response.writeHead(200, { 'Content-Type': mimeType(filePath), 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(data);
+  });
+}
 function startOverlayServer() {
-  if (overlayServer) return;
+  if (overlayListening) return true;
+  if (overlayServer) { try { overlayServer.close(); } catch {} overlayServer = undefined; }
   overlayServer = http.createServer((request, response) => {
     const requestUrl = new URL(request.url || '/', `http://127.0.0.1:${OVERLAY_PORT}`);
+    if (requestUrl.pathname === '/api/mara/state') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ...liveState, version: app.getVersion(), username: `@${liveUsername}`, connection: tiktokConnected ? 'connected' : liveState.connection })); return; }
+    if (requestUrl.pathname === '/api/mara/health') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ok: true, overlay: true, port: OVERLAY_PORT })); return; }
     let relativePath = decodeURIComponent(requestUrl.pathname);
     if (relativePath === '/' || relativePath === '/mara-overlay') relativePath = '/index.html';
-    const root = rendererRoot(); const filePath = path.resolve(root, `.${relativePath}`);
-    if (!filePath.startsWith(path.resolve(root))) { response.writeHead(403); response.end('Forbidden'); return; }
-    fs.readFile(filePath, (error, data) => {
-      if (error) { response.writeHead(404, {'Content-Type':'text/plain; charset=utf-8'}); response.end('MARA overlay resource not found'); return; }
-      response.writeHead(200, {'Content-Type':mimeType(filePath), 'Cache-Control':'no-store', 'Access-Control-Allow-Origin':'*'}); response.end(data);
-    });
+    serveFile(relativePath, response);
   });
-  overlayServer.listen(OVERLAY_PORT, '127.0.0.1');
+  overlayServer.on('listening', () => { overlayListening = true; win?.webContents.send('mara:event', { type: 'overlayReady', data: { port: OVERLAY_PORT }, timestamp: Date.now() }); });
+  overlayServer.on('error', (error) => { overlayListening = false; if (error.code === 'EADDRINUSE') emit('overlayError', { message: `El puerto ${OVERLAY_PORT} está ocupado. Cierra otra instancia de MARA o usa Reiniciar overlay.` }); else emit('overlayError', { message: error.message || 'No se pudo iniciar el servidor overlay.' }); });
+  try { overlayServer.listen(OVERLAY_PORT, '127.0.0.1'); return true; } catch (error) { emit('overlayError', { message: error.message }); return false; }
 }
+function stopOverlayServer() { if (!overlayServer) return; try { overlayServer.close(); } catch {} overlayListening = false; overlayServer = undefined; }
 function disconnectLive() {
   if (liveConnection) { try { liveConnection.disconnect(); } catch {} liveConnection.removeAllListeners(); liveConnection = undefined; }
-  tiktokConnected = false; emit('connection', { connected:false, username:liveUsername });
+  tiktokConnected = false; liveState.connection = 'disconnected'; liveState.timestamp = Date.now(); emit('connection', { connected: false, username: liveUsername });
 }
+function isOfflineError(error) { return /not online|offline|couldn't find|no live/i.test(String(error?.message || error || '')); }
 async function connectLive(username) {
   const normalized = String(username || '').trim().replace(/^@/, '');
   if (!normalized) throw new Error('Escribe un usuario de TikTok LIVE.');
-  disconnectLive(); liveUsername = normalized;
+  disconnectLive(); liveUsername = normalized; liveState.username = `@${normalized}`; liveState.connection = 'searching'; emit('connectionSearching', { username: normalized });
   liveConnection = new TikTokLiveConnection(normalized, { enableExtendedGiftInfo: true });
   liveConnection.on(ControlEvent.ERROR, (error) => emit('error', { message: error?.message || 'Error del conector LIVE' }));
-  liveConnection.on(WebcastEvent.CHAT, (data) => emit('chat', { user: data?.user?.uniqueId || data?.user?.nickname || 'usuario', comment: data?.comment || '' }));
-  liveConnection.on(WebcastEvent.GIFT, (data) => emit('gift', { user: data?.user?.uniqueId || 'usuario', gift: data?.giftDetails?.giftName || data?.giftName || 'regalo', repeatCount: data?.repeatCount || 1 }));
-  liveConnection.on(WebcastEvent.FOLLOW, (data) => emit('follow', { user: data?.user?.uniqueId || 'usuario' }));
-  liveConnection.on(WebcastEvent.LIKE, (data) => emit('like', { user: data?.user?.uniqueId || 'usuario', count: data?.likeCount || 1 }));
-  liveConnection.on(WebcastEvent.SHARE, (data) => emit('share', { user: data?.user?.uniqueId || 'usuario' }));
-  liveConnection.on(WebcastEvent.MEMBER, (data) => emit('member', { user: data?.user?.uniqueId || 'usuario' }));
+  liveConnection.on(WebcastEvent.CHAT, (data) => emit('chat', { user: data?.user?.uniqueId || data?.user?.nickname || '@usuario', comment: data?.comment || '' }));
+  liveConnection.on(WebcastEvent.GIFT, (data) => emit('gift', { user: data?.user?.uniqueId || '@usuario', gift: data?.giftDetails?.giftName || data?.giftName || 'regalo', repeatCount: data?.repeatCount || 1 }));
+  liveConnection.on(WebcastEvent.FOLLOW, (data) => emit('follow', { user: data?.user?.uniqueId || '@usuario' }));
+  liveConnection.on(WebcastEvent.LIKE, (data) => emit('like', { user: data?.user?.uniqueId || '@usuario', count: data?.likeCount || 1 }));
+  liveConnection.on(WebcastEvent.SHARE, (data) => emit('share', { user: data?.user?.uniqueId || '@usuario' }));
+  liveConnection.on(WebcastEvent.MEMBER, (data) => emit('member', { user: data?.user?.uniqueId || '@usuario' }));
   liveConnection.on(WebcastEvent.ROOM_USER, (data) => emit('viewers', { count: data?.viewerCount || 0 }));
   liveConnection.on(WebcastEvent.STREAM_END, () => { tiktokConnected = false; emit('streamEnd', {}); });
-  const state = await liveConnection.connect();
-  tiktokConnected = true; emit('connection', { connected:true, roomId:state.roomId, username:normalized });
-  return { connected:true, username:normalized, roomId:state.roomId };
+  try {
+    const state = await liveConnection.connect();
+    tiktokConnected = true; liveState.connection = 'connected'; liveState.roomId = state.roomId; emit('connection', { connected: true, roomId: state.roomId, username: normalized });
+    return { connected: true, username: normalized, roomId: state.roomId };
+  } catch (error) {
+    tiktokConnected = false; liveState.connection = isOfflineError(error) ? 'offline' : 'error'; liveState.timestamp = Date.now();
+    const message = isOfflineError(error) ? `No se encontró un LIVE activo para @${normalized}. Verifica que la cuenta esté transmitiendo.` : (error?.message || 'No se pudo conectar al LIVE.');
+    emit('connectionError', { message, reason: isOfflineError(error) ? 'offline' : 'error' });
+    if (liveConnection) { try { liveConnection.removeAllListeners(); } catch {} liveConnection = undefined; }
+    return { connected: false, error: message };
+  }
 }
 function createWindow() {
-  win = new BrowserWindow({ width:1440, height:920, minWidth:1100, minHeight:700, backgroundColor:'#080611', title:'MARA : El Oráculo Digital de AGEW MARK', icon:path.join(app.getAppPath(),'build','icon.png'), webPreferences:{ preload:path.join(__dirname,'preload.cjs'), contextIsolation:true, nodeIntegration:false } });
-  win.webContents.setWindowOpenHandler(({url}) => { shell.openExternal(url); return {action:'deny'}; });
-  win.loadFile(path.join(app.getAppPath(),'dist','public','index.html'));
+  win = new BrowserWindow({ width: 1500, height: 960, minWidth: 1180, minHeight: 760, backgroundColor: '#080611', title: 'MARA-ADMIN : El Oráculo Digital de AGEW MARK', icon: path.join(app.getAppPath(), 'build', 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false } });
+  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  win.loadFile(path.join(app.getAppPath(), 'dist', 'public', 'index.html'));
 }
-app.whenReady().then(() => { startOverlayServer(); createWindow(); });
-ipcMain.handle('mara:status', () => ({ version:app.getVersion(), platform:process.platform, voice:'Motor local preparado', overlayUrl:`http://127.0.0.1:${OVERLAY_PORT}/mara-overlay`, overlayRunning:Boolean(overlayServer), tiktokConnected, liveUsername:`@${liveUsername}` }));
-ipcMain.handle('mara:start-overlay', () => { startOverlayServer(); return { overlayUrl:`http://127.0.0.1:${OVERLAY_PORT}/mara-overlay`, overlayRunning:true }; });
-ipcMain.handle('mara:connect-live', async (_event, username) => { try { return await connectLive(username); } catch (error) { tiktokConnected=false; emit('connectionError', { message:error?.message || 'No se pudo conectar al LIVE' }); return { connected:false, error:error?.message || 'No se pudo conectar al LIVE' }; } });
-ipcMain.handle('mara:disconnect-live', () => { disconnectLive(); return { connected:false }; });
-ipcMain.handle('mara:test-event', (_event, kind) => { emit(kind, { user:'@prueba.mara', comment:'Evento de prueba para MARA' }); return {ok:true, kind, timestamp:Date.now()}; });
-app.on('window-all-closed', () => { disconnectLive(); if (overlayServer) overlayServer.close(); if (process.platform !== 'darwin') app.quit(); });
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.quit();
+else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.whenReady().then(() => { startOverlayServer(); createWindow(); });
+  ipcMain.handle('mara:status', () => ({ version: app.getVersion(), platform: process.platform, voice: 'Motor local preparado', overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/mara-overlay`, overlayRunning: overlayListening, overlayPort: OVERLAY_PORT, tiktokConnected, connection: tiktokConnected ? 'connected' : liveState.connection, liveUsername: `@${liveUsername}` }));
+  ipcMain.handle('mara:start-overlay', () => { startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/mara-overlay`, overlayRunning: overlayListening, overlayPort: OVERLAY_PORT }; });
+  ipcMain.handle('mara:restart-overlay', () => { stopOverlayServer(); startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/mara-overlay`, overlayRunning: overlayListening, overlayPort: OVERLAY_PORT }; });
+  ipcMain.handle('mara:connect-live', async (_event, username) => { try { return await connectLive(username); } catch (error) { const message = error?.message || 'No se pudo conectar al LIVE.'; emit('connectionError', { message, reason: isOfflineError(error) ? 'offline' : 'error' }); return { connected: false, error: message }; } });
+  ipcMain.handle('mara:disconnect-live', () => { disconnectLive(); return { connected: false }; });
+  ipcMain.handle('mara:test-event', (_event, kind) => { const testUsers = { chat: '@sofi.yang', follow: '@nuevo.seguidor', taps: '@usuario.activo', rosita: '@carlosm', quiereMe: '@sofi.yang', corazonCoreano: '@luisortiz', rosquilla: '@mariana', corazonManos: '@valentina' }; emit(kind === 'quiereMe' ? 'member' : kind === 'taps' ? 'like' : kind, { user: testUsers[kind] || '@prueba.mara', comment: '¿Cómo va mi empresa?', gift: kind === 'rosita' ? 'Rosita' : kind === 'quiereMe' ? 'Quiéreme' : kind === 'rosquilla' ? 'Rosquilla' : kind === 'corazonCoreano' ? 'Corazón coreano' : kind === 'corazonManos' ? 'Corazón con las manos' : undefined, count: 1000 }); return { ok: true, kind, timestamp: Date.now() }; });
+  app.on('window-all-closed', () => { disconnectLive(); stopOverlayServer(); if (process.platform !== 'darwin') app.quit(); });
+}

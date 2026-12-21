@@ -9,6 +9,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { loginErrorMessage } from "./const";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
+import Overlay from "./pages/Overlay";
 
 // NOTE: About pages
 // - When the app has many pages, lazy-load them instead of importing each one above:
@@ -40,6 +41,8 @@ function App() {
     const message = loginErrorMessage();
     if (message) toast.error(message);
   }, []);
+
+  if (window.location.pathname.includes("/mara-overlay")) return <Overlay />;
 
   return (
     <ErrorBoundary>

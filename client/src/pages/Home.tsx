@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  Activity, Bell, Check, Clipboard, Eye, Gift, Heart, Info, Link2,
-  LoaderCircle, Mic2, Play, Radio, Settings, Sparkles, Users, Wifi,
-  WifiOff, X, Zap,
-} from "lucide-react";
+import { Activity, Check, Clipboard, ExternalLink, Eye, Info, Link2, LoaderCircle, Play, Radio, RefreshCw, Settings, Sparkles, Users, Wifi, WifiOff, Zap } from "lucide-react";
+import Overlay from "./Overlay";
+import { connectionLabel, initialMaraOverlayState, type MaraConnectionState, type MaraOverlayState } from "../mara-state";
 
 type MaraStatus = {
   version: string;
@@ -13,157 +11,92 @@ type MaraStatus = {
   overlayRunning?: boolean;
   tiktokConnected?: boolean;
   liveUsername?: string;
+  connection?: MaraConnectionState;
+  overlayPort?: number;
 };
 
-const events = [
-  "NUEVO SEGUIDOR · @nombre",
-  "ÚLTIMO REGALO · ROSITA · @nombre",
-  "1.000 TAPS · MARA ELIGE A @nombre",
-  "NUEVA CONSULTA · @sofi.yang",
-];
-const queue = ["@carlosm", "@sofi.yang", "@luisortiz", "@mariana", "@diegom", "@valentina"];
+const defaultStatus: MaraStatus = { version: "1.0.4", platform: "Windows", voice: "Motor local preparado", overlayUrl: "http://127.0.0.1:8790/mara-overlay", overlayRunning: false, tiktokConnected: false, liveUsername: "@mragew.games", connection: "waiting", overlayPort: 8790 };
 
-const defaultStatus: MaraStatus = {
-  version: "1.0.2",
-  platform: "Windows",
-  voice: "Motor local preparado",
-  overlayUrl: "http://127.0.0.1:8790/mara-overlay",
-  overlayRunning: false,
-  tiktokConnected: false,
-  liveUsername: "@mragew.games",
-};
+const testLabels: Record<string, string> = { chat: "chat", follow: "seguidor", taps: "1.000 taps", rosita: "Rosita", quiereMe: "Quiéreme", corazonCoreano: "Corazón coreano", rosquilla: "Rosquilla", corazonManos: "Corazón con las manos" };
+
+function localTestState(kind: string, previous: MaraOverlayState): MaraOverlayState {
+  const data: Record<string, Partial<MaraOverlayState>> = {
+    chat: { activeEvent: "NUEVA CONSULTA", activeUser: "@sofi.yang", ticker: "NUEVA CONSULTA · @sofi.yang · ¿Cómo va mi empresa?", cards: 0, readingTitle: "CONSEJO BREVE", readingText: "Tu pregunta queda recibida. Observa el siguiente paso que puedes ordenar hoy y avanza con calma, claridad y propósito.", animation: "scan" },
+    follow: { activeEvent: "NUEVO SEGUIDOR", activeUser: "@nuevo.seguidor", ticker: "NUEVO SEGUIDOR · @nuevo.seguidor · MARA le da la bienvenida", cards: 0, readingTitle: "CONSEJO BREVE", readingText: "Gracias por acompañar el LIVE. Puedes hacer preguntas generales y recibir una orientación clara y amable.", animation: "violet" },
+    taps: { activeEvent: "1.000 TAPS", activeUser: "@usuario.activo", ticker: "1.000 TAPS · MARA elige a @usuario.activo", cards: 1, readingTitle: "CARTA ALEATORIA", readingText: "MARA eligió una carta para esta persona activa del chat. La lectura abre una posibilidad para observar el siguiente paso.", animation: "scan" },
+    rosita: { activeEvent: "ROSITA", activeUser: "@carlosm", activeGift: "Rosita", ticker: "ROSITA · @carlosm · 1 carta", cards: 1, readingTitle: "EL ORIGEN", readingText: "Esta carta invita a volver a la raíz de tu pregunta y reconocer qué intención merece más atención en este momento.", animation: "rose" },
+    quiereMe: { activeEvent: "QUIÉREME · FAN CLUB", activeUser: "@sofi.yang", activeGift: "Quiéreme", ticker: "QUIÉREME · @sofi.yang · 2 cartas + Fan Club", fanTicker: "NUEVO MIEMBRO FAN CLUB · @sofi.yang · NIVEL 1", cards: 2, readingTitle: "DOS CARTAS", readingText: "La primera carta muestra el movimiento presente y la segunda señala la actitud que puede ayudarte a interpretar lo que viene.", animation: "heart" },
+    corazonCoreano: { activeEvent: "CORAZÓN COREANO", activeUser: "@luisortiz", activeGift: "Corazón coreano", ticker: "CORAZÓN COREANO · @luisortiz · 1 carta · sube 1 posición", cards: 1, readingTitle: "UNA CARTA", readingText: "El movimiento de esta carta sugiere avanzar una posición con paciencia, sin forzar el resultado ni perder tu dirección.", animation: "rise" },
+    rosquilla: { activeEvent: "ROSQUILLA", activeUser: "@mariana", activeGift: "Rosquilla", ticker: "ROSQUILLA · @mariana · 2 cartas · sube 3 posiciones", cards: 2, readingTitle: "DOS CARTAS", readingText: "Dos cartas muestran la tensión entre lo que estás dejando atrás y la decisión que puede abrir un camino más ordenado.", animation: "gold" },
+    corazonManos: { activeEvent: "CORAZÓN CON LAS MANOS", activeUser: "@valentina", activeGift: "Corazón con las manos", ticker: "CORAZÓN CON LAS MANOS · @valentina · 3 cartas · respuesta automática", cards: 3, readingTitle: "LECTURA COMPLETA", readingText: "La lectura observa el contexto, la energía que está influyendo y la posibilidad que se abre. Toma lo que resuene contigo y úsalo como reflexión.", animation: "burst" },
+  };
+  return { ...previous, ...data[kind], timestamp: Date.now() };
+}
 
 export default function Home() {
-  const [eventIndex, setEventIndex] = useState(0);
-  const [blink, setBlink] = useState(false);
-  const [voice, setVoice] = useState(false);
   const [loading, setLoading] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [status, setStatus] = useState<MaraStatus>(defaultStatus);
-  const [testMessage, setTestMessage] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [overlayState, setOverlayState] = useState<MaraOverlayState>(initialMaraOverlayState);
   const [liveInput, setLiveInput] = useState("@mragew.games");
   const [connecting, setConnecting] = useState(false);
+  const [toast, setToast] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [previewMode, setPreviewMode] = useState<"vertical" | "horizontal">("vertical");
 
   useEffect(() => {
-    const ticker = window.setInterval(() => setEventIndex((value) => (value + 1) % events.length), 4200);
-    const blinkTimer = window.setInterval(() => {
-      setBlink(true);
-      window.setTimeout(() => setBlink(false), 170);
-    }, 4100);
-    const splashTimer = window.setTimeout(() => setLoading(false), 1250);
+    const splash = window.setTimeout(() => setLoading(false), 900);
     const desktop = window.maraDesktop;
-    if (desktop?.getStatus) desktop.getStatus().then((next) => { setStatus({ ...defaultStatus, ...next }); if (next.liveUsername) setLiveInput(next.liveUsername); });
+    desktop?.getStatus?.().then((next) => { setStatus({ ...defaultStatus, ...next }); setLiveInput(next.liveUsername || "@mragew.games"); setOverlayState((previous) => ({ ...previous, username: next.liveUsername || previous.username, connection: next.connection || (next.tiktokConnected ? "connected" : "waiting") })); });
     const unsubscribe = desktop?.onEvent?.((event) => {
       const data = event.data || {};
-      if (event.type === "connection") { setStatus((previous) => ({ ...previous, tiktokConnected: Boolean(data.connected), liveUsername: data.username ? `@${String(data.username).replace(/^@/, "")}` : previous.liveUsername })); setTestMessage(data.connected ? `Conectado al LIVE de @${data.username}.` : "Conexión LIVE cerrada."); }
-      if (event.type === "connectionError" || event.type === "error") setTestMessage(String(data.message || "TikTok no respondió al conectar."));
-      if (["chat", "gift", "follow", "like", "share"].includes(event.type)) { setEventIndex((value) => (value + 1) % events.length); setTestMessage(`Evento recibido: ${event.type.toUpperCase()}.`); }
+      if (event.type === "connection") { const connection = data.connected ? "connected" : "disconnected"; setStatus((previous) => ({ ...previous, tiktokConnected: Boolean(data.connected), connection, liveUsername: data.username ? `@${String(data.username).replace(/^@/, "")}` : previous.liveUsername })); setOverlayState((previous) => ({ ...previous, connection, username: data.username ? `@${String(data.username).replace(/^@/, "")}` : previous.username, roomId: data.roomId ? String(data.roomId) : previous.roomId, timestamp: Date.now() })); setToast(data.connected ? `LIVE conectado: @${data.username}` : "LIVE desconectado."); }
+      if (event.type === "connectionSearching") { setStatus((previous) => ({ ...previous, connection: "searching" })); setOverlayState((previous) => ({ ...previous, connection: "searching" })); }
+      if (event.type === "connectionError" || event.type === "error") { setStatus((previous) => ({ ...previous, tiktokConnected: false, connection: data.reason === "offline" ? "offline" : "error" })); setOverlayState((previous) => ({ ...previous, connection: data.reason === "offline" ? "offline" : "error", ticker: String(data.message || "No se pudo conectar al LIVE."), timestamp: Date.now() })); setToast(String(data.message || "No se pudo conectar al LIVE.")); }
+      if (["chat", "gift", "follow", "like", "share", "member", "viewers", "streamEnd"].includes(event.type)) { setOverlayState((previous) => ({ ...previous, ...localTestState(event.type === "gift" ? "rosita" : event.type === "chat" ? "chat" : event.type === "follow" ? "follow" : event.type === "streamEnd" ? "chat" : "taps", previous), viewerCount: Number(data.count || data.viewerCount || previous.viewerCount), chat: event.type === "chat" && data.comment ? [{ user: String(data.user || "usuario"), comment: String(data.comment) }, ...previous.chat].slice(0, 6) : previous.chat })); setToast(`Evento recibido: ${event.type.toUpperCase()}.`); }
     });
-    return () => { unsubscribe?.(); window.clearInterval(ticker); window.clearInterval(blinkTimer); window.clearTimeout(splashTimer); };
+    return () => { unsubscribe?.(); window.clearTimeout(splash); };
   }, []);
 
-  const currentEvent = useMemo(() => events[eventIndex], [eventIndex]);
+  const previewState = useMemo(() => overlayState, [overlayState]);
 
-  const startOverlay = async () => {
-    const next = await window.maraDesktop?.startOverlay?.();
-    if (next) setStatus((previous) => ({ ...previous, ...next, overlayRunning: true }));
-    else setStatus((previous) => ({ ...previous, overlayRunning: true }));
-    setTestMessage("Overlay local activo y listo para añadirlo como fuente web en TikTok LIVE Studio.");
-  };
+  const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 3800); };
+  const startOverlay = async () => { const next = await window.maraDesktop?.startOverlay?.(); if (next) setStatus((previous) => ({ ...previous, ...next, overlayRunning: true })); else setStatus((previous) => ({ ...previous, overlayRunning: true })); notify("Overlay activo para TikTok LIVE Studio."); };
+  const restartOverlay = async () => { const next = await window.maraDesktop?.restartOverlay?.(); if (next) setStatus((previous) => ({ ...previous, ...next, overlayRunning: true })); notify("Servidor del overlay reiniciado."); };
+  const connectLive = async () => { setConnecting(true); setStatus((previous) => ({ ...previous, connection: "searching" })); setOverlayState((previous) => ({ ...previous, connection: "searching", username: liveInput })); const result = await window.maraDesktop?.connectLive?.(liveInput); setConnecting(false); if (result?.connected) notify(`LIVE detectado: @${String(result.username || liveInput).replace(/^@/, "")}.`); else if (result?.error) notify(result.error); };
+  const disconnectLive = async () => { await window.maraDesktop?.disconnectLive?.(); setStatus((previous) => ({ ...previous, tiktokConnected: false, connection: "disconnected" })); setOverlayState((previous) => ({ ...previous, connection: "disconnected" })); notify("Conexión LIVE desconectada."); };
+  const runTest = async (kind: string) => { await window.maraDesktop?.testEvent?.(kind); setOverlayState((previous) => localTestState(kind, previous)); notify(`Prueba ejecutada: ${testLabels[kind] || kind}.`); };
+  const copyOverlay = async () => { await navigator.clipboard?.writeText(status.overlayUrl); setCopied(true); window.setTimeout(() => setCopied(false), 1700); };
+  const openOverlay = () => window.open(status.overlayUrl, "mara-overlay", "noopener,noreferrer");
 
-  const testEvent = async (kind: string) => {
-    await window.maraDesktop?.testEvent?.(kind);
-    setTestMessage(`Prueba enviada: ${kind}. MARA está lista para mostrar el evento en pantalla.`);
-    setEventIndex((value) => (value + 1) % events.length);
-  };
+  if (loading) return <main className="mara-splash"><div className="splash-grid" /><div className="splash-card"><div className="splash-logo splash-logo-final"><img src="./assets/branding/mara-logo-final.jpg" alt="AGEW MARK" /></div><div className="splash-orb"><Sparkles size={27} /></div><p className="splash-eyebrow">AGEW MARK PRESENTA</p><h1>MARA-ADMIN</h1><h2>Centro de control holográfico</h2><div className="splash-progress"><span /></div><p className="splash-status"><LoaderCircle size={13} className="spin" /> Inicializando preview y overlay...</p></div></main>;
 
-  const copyOverlay = async () => {
-    await navigator.clipboard?.writeText(status.overlayUrl);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
-  };
-
-  const connectLive = async () => {
-    setConnecting(true);
-    const result = await window.maraDesktop?.connectLive?.(liveInput);
-    setConnecting(false);
-    if (result?.connected) { const username = `@${String(result.username || liveInput).replace(/^@/, "")}`; setStatus((previous) => ({ ...previous, tiktokConnected: true, liveUsername: username })); setTestMessage(`LIVE detectado: ${username}.`); }
-    else if (result?.error) setTestMessage(result.error);
-  };
-
-  const disconnectLive = async () => { await window.maraDesktop?.disconnectLive?.(); setStatus((previous) => ({ ...previous, tiktokConnected: false })); setTestMessage("Conexión LIVE desconectada."); };
-
-  if (loading) {
-    return (
-      <main className="mara-splash">
-        <div className="splash-grid" />
-        <div className="splash-card">
-          <div className="splash-logo splash-logo-final"><img src="./assets/branding/mara-logo-final.jpg" alt="AGEW MARK" /></div>
-          <div className="splash-orb"><Sparkles size={27} /></div>
-          <p className="splash-eyebrow">AGEW MARK PRESENTA</p>
-          <h1>MARA</h1>
-          <h2>El Oráculo Digital</h2>
-          <div className="splash-progress"><span /></div>
-          <p className="splash-status"><LoaderCircle size={13} className="spin" /> Inicializando el espacio de lectura...</p>
-        </div>
-      </main>
-    );
-  }
-
-  return (
-    <main className="mara-app">
-      <header className="mara-header">
-        <div className="brand-plate brand-plate-final"><img src="./assets/branding/mara-logo-final.jpg" alt="AGEW MARK" /></div>
-        <div><h1>MARA : El Oráculo Digital</h1><p>de AGEW MARK</p></div>
-        <div className={`live-pill ${status.tiktokConnected ? "connected" : ""}`}><Radio size={14} /> {status.tiktokConnected ? `LIVE ${status.liveUsername}` : "LIVE DESCONECTADO"}</div>
-        <button className="settings-button" onClick={() => setSettingsOpen(true)}><Settings size={16} /> CONFIGURACIÓN</button>
-      </header>
-
-      <section className="mara-workspace">
-        <aside className="chat-zone">
-          <div className="section-label"><Users size={15} /> CHAT DE TIKTOK LIVE <span className="mini-status"><span className={status.tiktokConnected ? "status-dot-on" : ""} /> {status.tiktokConnected ? "CONECTADO" : "ESPERANDO"}</span></div>
-          <div className="chat-placeholder"><WifiOff size={18} /><span>Conecta TikTok LIVE para recibir<br />chat, seguidores, taps y regalos.</span></div>
-          <div className="chat-lines"><span><b>@carlosm</b> ¿Cómo va mi empresa?</span><span><b>@sofi.yang</b> gracias MARA</span><span><b>@luisortiz</b> hola a todos</span></div>
-          <button className="outline-action" onClick={() => setSettingsOpen(true)}><Link2 size={14} /> CONFIGURAR TIKTOK LIVE</button>
-        </aside>
-
-        <section className="mara-stage">
-          <div className={`holo-aura ${blink ? "holo-flash" : ""}`} /><div className="orbit orbit-one" /><div className="orbit orbit-two" />
-          <div className="stage-chip"><Sparkles size={13} /> HOLOGRAMA ACTIVO</div>
-          <img className={`mara-portrait ${blink ? "mara-blink" : ""}`} src="./assets/references/mara-character-reference.png" alt="MARA, androide holográfica de AGEW MARK" />
-          <div className="stage-caption"><Sparkles size={14} /> MARA EN VIVO · {status.liveUsername || "@mragew.games"}</div>
-        </section>
-
-        <aside className="results-zone">
-          <div className="answer-card"><div className="answer-kicker">RESPONDIENDO A @usuario</div><strong>¿Cómo va mi empresa?</strong></div>
-          <div className="card-preview"><div className="card-glyph">◇</div><span>EL ORIGEN</span><small>LECTURA ACTIVA</small></div>
-          <div className="response-card"><h2>MARA RESPONDE:</h2><p>El origen de tu negocio contiene un propósito claro. Regresa a esa intención inicial y deja que guíe las decisiones que fortalecen tu identidad, atraen a tus clientes y ordenan tu siguiente paso.</p></div>
-          <div className="reading-card"><div className="reading-title"><Sparkles size={15} /> CUADRO DE LECTURAS</div><p>Participa gratuitamente con preguntas generales. Las cartas se activan mediante las dinámicas del LIVE, los taps o los regalos disponibles.</p><div className="gift-row"><Gift size={15} /> Rosita · 1 carta</div><div className="gift-row"><Heart size={15} /> Quiéreme · 2 cartas + Fan Club</div><div className="gift-row"><Bell size={15} /> Eventos instantáneos en cinta</div></div>
-        </aside>
-      </section>
-
-      <div className="ticker ticker-primary"><Activity size={15} /> <span key={currentEvent}>{currentEvent}</span><i>EN VIVO</i></div>
-      <div className="ticker ticker-fan"><Heart size={15} fill="currentColor" /> <span>NUEVO QUIÉREME · @sofi.yang · MIEMBRO #024 · NIVEL 1</span></div>
-      <footer className="mara-footer">
-        <div className="queue-card"><div className="footer-heading"><Users size={15} /> ÚLTIMOS EN LA FILA</div><div className="queue-list">{queue.map((name, index) => <span key={name}><i>{index + 1}</i>{name}</span>)}</div></div>
-        <button className={`voice-toggle ${voice ? "voice-on" : ""}`} onClick={() => setVoice(!voice)}><Mic2 size={16} /> Voz MARA: {voice ? "ACTIVA" : "PREPARADA"}</button>
-        <button className={`overlay-badge ${status.overlayRunning ? "active" : ""}`} onClick={startOverlay}><Eye size={15} /> {status.overlayRunning ? "Overlay local activo" : "Activar overlay"}</button>
-      </footer>
-      {testMessage && <div className="toast-message"><Check size={15} /> {testMessage}</div>}
-
-      {settingsOpen && <div className="settings-backdrop" onClick={() => setSettingsOpen(false)}>
-        <section className="settings-panel" onClick={(event) => event.stopPropagation()}>
-          <div className="settings-head"><div><span className="eyebrow">CENTRO DE CONTROL</span><h2>Configuración de MARA</h2><p>Prepara la conexión con TikTok LIVE Studio desde el mismo programa.</p></div><button className="close-settings" onClick={() => setSettingsOpen(false)}><X size={19} /></button></div>
-          <div className="connection-grid">
-            <div className="connection-card live-connection-card"><div className="connection-icon"><WifiOff size={18} /></div><div><b>TikTok LIVE</b><span className={status.tiktokConnected ? "state-on" : "state-off"}>{status.tiktokConnected ? `Conectado · ${status.liveUsername}` : "Desconectado"}</span></div><label className="live-user-label">USUARIO DEL LIVE<input value={liveInput} onChange={(event) => setLiveInput(event.target.value)} placeholder="@mragew.games" /></label><div className="connection-actions"><button className="small-action" onClick={connectLive} disabled={connecting}><Wifi size={14} /> {connecting ? "Conectando..." : "Conectar LIVE"}</button>{status.tiktokConnected && <button className="disconnect-action" onClick={disconnectLive}><WifiOff size={14} /> Desconectar</button>}</div></div>
-            <div className="connection-card"><div className="connection-icon green"><Eye size={18} /></div><div><b>Overlay MARA</b><span className={status.overlayRunning ? "state-on" : "state-off"}>{status.overlayRunning ? "Activo" : "Detenido"}</span></div><button className="small-action" onClick={startOverlay}><Play size={14} /> Iniciar overlay</button></div>
-          </div>
-          <div className="url-box"><div><span className="eyebrow">FUENTE WEB PARA TIKTOK LIVE STUDIO</span><strong>{status.overlayUrl}</strong><p>En TikTok LIVE Studio agrega una fuente web y pega esta dirección.</p></div><button onClick={copyOverlay}>{copied ? <Check size={16} /> : <Clipboard size={16} />} {copied ? "COPIADA" : "COPIAR"}</button></div>
-          <div className="test-section"><div className="eyebrow">PRUEBAS DE MARA</div><p>Verifica la interfaz antes de conectar una transmisión real.</p><div className="test-buttons"><button onClick={() => testEvent("chat")}>Probar chat</button><button onClick={() => testEvent("seguidor")}>Probar seguidor</button><button onClick={() => testEvent("regalo")}>Probar regalo</button><button onClick={() => testEvent("carta")}>Probar carta</button></div></div>
-          <div className="settings-note"><Info size={16} /><span>MARA observa el LIVE del usuario indicado y recibe sus eventos. Para probar usa <b>@mragew.games</b>; no necesitas iniciar sesión ni introducir una contraseña dentro de MARA.</span></div>
-        </section>
-      </div>}
-    </main>
-  );
+  return <main className="mara-admin">
+    <header className="admin-header"><div className="brand-plate brand-plate-final"><img src="./assets/branding/mara-logo-final.jpg" alt="AGEW MARK" /></div><div><h1>MARA-ADMIN <span>1.0.4</span></h1><p>Centro de control · El Oráculo Digital de AGEW MARK</p></div><div className={`admin-live-pill ${status.connection === "connected" ? "connected" : ""}`}><Radio size={14} /> {connectionLabel(status.connection || "waiting")}</div><button className="admin-icon-button" onClick={() => setSettingsOpen(true)}><Settings size={16} /> CONFIGURACIÓN</button></header>
+    <div className="admin-layout">
+      <aside className="admin-controls">
+        <div className="admin-panel-heading"><div><span className="eyebrow">CONTROL ROOM</span><h2>Datos del LIVE</h2></div><Activity size={18} /></div>
+        <label className="admin-input-label">USUARIO LIVE<input value={liveInput} onChange={(event) => setLiveInput(event.target.value)} placeholder="@mragew.games" /></label>
+        <div className="admin-actions"><button className="admin-primary" onClick={connectLive} disabled={connecting}><Wifi size={15} /> {connecting ? "BUSCANDO..." : "CONECTAR LIVE"}</button>{(status.tiktokConnected || status.connection === "searching") && <button className="admin-danger" onClick={disconnectLive}><WifiOff size={15} /> DESCONECTAR</button>}</div>
+        <div className={`admin-status status-${status.connection || "waiting"}`}><span /> {connectionLabel(status.connection || "waiting")}<small>{status.tiktokConnected ? status.liveUsername : "Sin conexión activa"}</small></div>
+        <div className="admin-divider" />
+        <div className="admin-panel-heading compact"><div><span className="eyebrow">PRESET</span><h2>MARA Vertical TikTok</h2></div><Zap size={17} /></div>
+        <p className="admin-copy">El preset controla datos, reglas y animaciones. No necesitas mover elementos manualmente.</p>
+        <div className="preset-chip"><Sparkles size={14} /><span>Violeta holográfico<small>1080 × 1920 · responsive</small></span><Check size={15} /></div>
+        <div className="admin-divider" />
+        <div className="admin-panel-heading compact"><div><span className="eyebrow">EVENTOS DE PRUEBA</span><h2>Simular en preview</h2></div><Play size={16} /></div>
+        <div className="event-test-grid">{Object.entries(testLabels).map(([kind, label]) => <button key={kind} onClick={() => runTest(kind)}>{label}</button>)}</div>
+        <div className="admin-divider" />
+        <div className="admin-panel-heading compact"><div><span className="eyebrow">SERVIDOR OVERLAY</span><h2>{status.overlayRunning ? "Activo" : "Detenido"}</h2></div><Eye size={17} /></div>
+        <p className="admin-copy">Esta es la escena que TikTok LIVE Studio cargará como fuente web.</p>
+        <div className="overlay-url-small">{status.overlayUrl}</div>
+        <div className="admin-actions"><button className="admin-secondary" onClick={startOverlay}><Play size={14} /> INICIAR</button><button className="admin-secondary" onClick={restartOverlay}><RefreshCw size={14} /> REINICIAR</button></div>
+        <div className="admin-actions"><button className="admin-secondary" onClick={copyOverlay}>{copied ? <Check size={14} /> : <Clipboard size={14} />} {copied ? "COPIADA" : "COPIAR URL"}</button><button className="admin-secondary" onClick={openOverlay}><ExternalLink size={14} /> ABRIR</button></div>
+      </aside>
+      <section className={`admin-preview ${previewMode}`}><div className="preview-toolbar"><div><span className="eyebrow">VISTA PREVIA DEL OVERLAY</span><h2>Lo mismo que verá TikTok LIVE Studio</h2></div><div className="preview-switch"><button className={previewMode === "vertical" ? "active" : ""} onClick={() => setPreviewMode("vertical")}>VERTICAL</button><button className={previewMode === "horizontal" ? "active" : ""} onClick={() => setPreviewMode("horizontal")}>HORIZONTAL</button></div></div><div className="preview-stage"><Overlay preview stateOverride={previewState} /></div></section>
+      <aside className="admin-telemetry"><div className="telemetry-card"><div className="admin-panel-heading compact"><div><span className="eyebrow">TELEMETRÍA</span><h2>Datos del stream</h2></div><Radio size={16} /></div><div className="metric"><span>USUARIO</span><b>{overlayState.username}</b></div><div className="metric"><span>ESPECTADORES</span><b>{overlayState.viewerCount || "—"}</b></div><div className="metric"><span>ÚLTIMO EVENTO</span><b>{overlayState.activeEvent}</b></div><div className="metric"><span>ANIMACIÓN</span><b>{overlayState.animation}</b></div></div><div className="telemetry-card"><div className="admin-panel-heading compact"><div><span className="eyebrow">ESTADO DE MARA</span><h2>Motor de lectura</h2></div><Sparkles size={16} /></div><div className="engine-state"><span className="engine-dot" /> Motor de eventos listo</div><div className="engine-state"><span className="engine-dot cyan" /> Preview sincronizado</div><div className="engine-state"><span className={`engine-dot ${status.overlayRunning ? "" : "muted"}`} /> Overlay {status.overlayRunning ? "servido" : "pendiente"}</div></div><div className="telemetry-card help-card"><Info size={16} /><p>Conecta un LIVE real o ejecuta una prueba. El evento pasa por el mismo motor y actualiza la preview y el overlay.</p></div></aside>
+    </div>
+    {toast && <div className="toast-message"><Check size={15} /> {toast}</div>}
+    {settingsOpen && <div className="settings-backdrop" onClick={() => setSettingsOpen(false)}><section className="settings-panel" onClick={(event) => event.stopPropagation()}><div className="settings-head"><div><span className="eyebrow">CENTRO DE CONTROL</span><h2>Configuración de MARA-ADMIN</h2><p>La autorización oficial de TikTok se añadirá como modo opcional. El modo actual usa usuario LIVE sin contraseña.</p></div><button className="close-settings" onClick={() => setSettingsOpen(false)}>×</button></div><div className="settings-note"><Info size={16} /><span>Para probar la conexión rápida, usa <b>@mragew.games</b> mientras esa cuenta esté transmitiendo. TikTok LIVE Studio solo necesita la URL del overlay.</span></div></section></div>}
+  </main>;
 }

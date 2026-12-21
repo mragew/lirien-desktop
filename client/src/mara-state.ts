@@ -1,0 +1,52 @@
+export type MaraConnectionState = "waiting" | "searching" | "connected" | "offline" | "ended" | "error" | "disconnected";
+
+export type MaraOverlayState = {
+  version: string;
+  connection: MaraConnectionState;
+  username: string;
+  roomId?: string;
+  viewerCount: number;
+  chat: Array<{ user: string; comment: string }>;
+  queue: string[];
+  ticker: string;
+  fanTicker: string;
+  activeEvent: string;
+  activeUser: string;
+  activeGift: string;
+  cards: number;
+  readingTitle: string;
+  readingText: string;
+  animation: string;
+  timestamp: number;
+};
+
+export const initialMaraOverlayState: MaraOverlayState = {
+  version: "1.0.4",
+  connection: "waiting",
+  username: "@mragew.games",
+  viewerCount: 0,
+  chat: [],
+  queue: ["@carlosm", "@sofi.yang", "@luisortiz", "@mariana", "@diegom", "@valentina"],
+  ticker: "MARA está lista para recibir el próximo evento del LIVE",
+  fanTicker: "FAN CLUB · Esperando nuevos miembros",
+  activeEvent: "idle",
+  activeUser: "@usuario",
+  activeGift: "",
+  cards: 0,
+  readingTitle: "ESPERANDO LECTURA",
+  readingText: "Las preguntas generales pueden participar gratuitamente. Las cartas se activan mediante las dinámicas del LIVE, los taps o los regalos disponibles.",
+  animation: "ambient",
+  timestamp: Date.now(),
+};
+
+export function connectionLabel(connection: MaraConnectionState) {
+  return {
+    waiting: "ESPERANDO USUARIO",
+    searching: "BUSCANDO LIVE",
+    connected: "LIVE CONECTADO",
+    offline: "USUARIO NO ESTÁ EN LIVE",
+    ended: "LIVE FINALIZADO",
+    error: "ERROR DE CONEXIÓN",
+    disconnected: "DESCONECTADO",
+  }[connection];
+}

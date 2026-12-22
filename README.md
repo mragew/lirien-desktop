@@ -125,6 +125,12 @@ La Fase 5 corrige la identidad estricta de regalos por `giftId`, transporta la c
 
 La aceptación externa todavía requiere un build autorizado, Windows, credenciales TikTok Developer, una cuenta con LIVE activo y TikTok LIVE Studio. El código validado no equivale todavía a una prueba real de producción.
 
+## Fase 6 — Puerta de calidad de código
+
+La puerta de calidad automatizada comprueba la versión `1.0.4`, el paquete público, las 20 cartas y sus imágenes, el holograma, el logo de AGEW MARK y la presencia de las seis reglas absolutas en el contrato. Se ejecuta con `node desktop/preflight.cjs` y está cubierta por `desktop/preflight.test.cjs`. En Sandbox quedó aprobada junto con `pnpm test` (123 pruebas), `pnpm check`, la sintaxis CommonJS y `git diff --check`. El detalle y los límites están en [docs/lirien-phase-6-quality-gate.md](docs/lirien-phase-6-quality-gate.md).
+
+Esta puerta no genera builds ni ejecuta Actions y no se considera aceptación externa: aún hacen falta Windows, OAuth/TikTok Developer, LIVE real, eventos reales y TikTok LIVE Studio.
+
 ## Qué falta para cerrar la hoja de ruta
 
 ### Paso 5 — LiveConnector en operación real

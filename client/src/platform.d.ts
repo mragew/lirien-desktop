@@ -5,6 +5,7 @@ declare global {
     platform: string;
     voice: string;
     overlayUrl: string;
+    mobileOverlayUrl?: string;
     overlayRunning?: boolean;
     overlayError?: string;
     tiktokConnected?: boolean;
@@ -15,7 +16,9 @@ declare global {
     overlayPort?: number;
     connectionMode?: "server" | "browser" | "socket" | "fallback";
     followerCount?: number;
+    tiktokAuth?: MaraTikTokAuthStatus;
   }
+  interface MaraTikTokAuthStatus { configured: boolean; connected: boolean; username?: string; openId?: string; scope?: string; expiresAt?: number; refreshExpiresAt?: number; callbackUrl?: string; }
   interface MaraLiveEvent { type: string; data?: Record<string, unknown>; username?: string; timestamp: number; }
   interface Window {
     __MANUS_CONFIG__?: { projectId: string; oauthPortalUrl: string; apiUrl: string; apiBrowserKey: string };
@@ -26,6 +29,9 @@ declare global {
       connectLive?: (username: string) => Promise<{ connected: boolean; username?: string; roomId?: string; error?: string }>;
       disconnectLive?: () => Promise<{ connected: boolean }>;
       setConnectionMode?: (mode: "server" | "browser" | "socket" | "fallback") => Promise<{ ok: boolean; connectionMode: string }>;
+      getTikTokAuthStatus?: () => Promise<MaraTikTokAuthStatus>;
+      startTikTokAuth?: () => Promise<{ ok: boolean; pending?: boolean; error?: string; auth?: MaraTikTokAuthStatus }>;
+      logoutTikTok?: () => Promise<MaraTikTokAuthStatus>;
       getGifts?: (username: string) => Promise<{ ok: boolean; gifts?: Array<{ id: string; name: string; icon?: string; diamondCount?: number }>; error?: string }>;
       getGiftConfig?: () => Promise<Record<string, { action: string; cards: number; queueMove: number; animation: string; response: boolean }>>;
       setGiftConfig?: (config: Record<string, { action: string; cards: number; queueMove: number; animation: string; response: boolean }>) => Promise<{ ok: boolean }>;

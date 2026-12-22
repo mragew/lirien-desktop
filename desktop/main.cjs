@@ -1,9 +1,10 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, safeStorage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
 const { TikTokLiveConnection, WebcastEvent, ControlEvent } = require('tiktok-live-connector');
 const { normalizeEvent } = require('./event-normalizer.cjs');
+const { createTikTokAuth } = require('./tiktok-auth.cjs');
 const APP_VERSION = '1.0.4';
 
 let win;
@@ -16,10 +17,11 @@ let liveUsername = 'mragew.games';
 let tiktokConnected = false;
 let liveConnectionState = 'waiting';
 let eventStreamReady = false;
+let tiktokAuth;
 const giftRepeatBuffer = new Map();
 const OVERLAY_PORT = 8790;
-const connectionModes = new Set(['server', 'browser', 'socket', 'fallback']);
-let connectionMode = 'fallback';
+const connectionModes = new Set(['server', 'fallback']);
+let connectionMode = 'server';
 const defaultGiftConfig = {
   follow: { action: 'preguntas simples ilimitadas', cards: 0, queueMove: 0, animation: 'violet', response: true },
   taps1000: { action: 'seleccionar persona activa', cards: 0, queueMove: 0, animation: 'scan', response: false },
@@ -58,6 +60,14 @@ const liveState = {
 };
 
 function rendererRoot() { return path.join(__dirname, '..', 'dist', 'public'); }
+function overlayProfileDirectory() { return path.join(app.getPath('userData'), 'overlay-server', 'profiles', 'default'); }
+function ensureOverlayProfile() {
+  try {
+    const directory = overlayProfileDirectory();
+    fs.mkdirSync(directory, { recursive: true });
+    fs.writeFileSync(path.join(directory, 'profile.json'), JSON.stringify({ name: 'LIRIEN Principal', version: APP_VERSION, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, updatedAt: new Date().toISOString() }, null, 2));
+  } catch {}
+}
 function assetStatus() {
   const root = rendererRoot();
   return {
@@ -142,15 +152,18 @@ function startOverlayServer() {
   if (overlayStartPromise) return overlayStartPromise;
   if (overlayServer) { try { overlayServer.close(); } catch {} overlayServer = undefined; }
   overlayStartPromise = new Promise((resolve) => {
+    ensureOverlayProfile();
     overlayServer = http.createServer((request, response) => {
     response.setHeader('X-LIRIEN-Version', APP_VERSION);
     const requestUrl = new URL(request.url || '/', `http://127.0.0.1:${OVERLAY_PORT}`);
     if (requestUrl.pathname === '/api/mara/state' || requestUrl.pathname === '/api/lirien/state') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ...liveState, version: APP_VERSION, username: `@${liveUsername}`, connection: liveConnectionState, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady })); return; }
     if (requestUrl.pathname === '/api/mara/layout' || requestUrl.pathname === '/api/lirien/layout') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(overlayLayout)); return; }
+    if (requestUrl.pathname === '/api/mara/activity' || requestUrl.pathname === '/api/lirien/activity') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(liveState.activity || [])); return; }
+    if (requestUrl.pathname === '/api/mara/profile' || requestUrl.pathname === '/api/lirien/profile') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ name: 'LIRIEN Principal', version: APP_VERSION, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, directory: overlayProfileDirectory() })); return; }
     if (requestUrl.pathname === '/api/mara/health' || requestUrl.pathname === '/api/lirien/health') { const assets = assetStatus(); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ok: !overlayError && assets.index && assets.hologram && assets.cards, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady, port: OVERLAY_PORT, assets })); return; }
     if (requestUrl.pathname === '/api/mara/test-event' || requestUrl.pathname === '/api/lirien/test-event') { const kind = requestUrl.searchParams.get('kind') || 'chat'; const result = simulateEvent(kind); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(result)); return; }
     let relativePath = decodeURIComponent(requestUrl.pathname);
-    if (relativePath === '/' || relativePath === '/mara-overlay' || relativePath === '/mara-overlay/' || relativePath === '/mara-overlay/index.html' || relativePath === '/lirien-overlay' || relativePath === '/lirien-overlay/' || relativePath === '/lirien-overlay/index.html') relativePath = '/index.html';
+    if (relativePath === '/' || relativePath === '/mara-overlay' || relativePath === '/mara-overlay/' || relativePath === '/mara-overlay/index.html' || relativePath === '/lirien-overlay' || relativePath === '/lirien-overlay/' || relativePath === '/lirien-overlay/index.html' || relativePath === '/lirien-overlay/mobile.html') relativePath = '/index.html';
     serveFile(relativePath, response);
     });
   overlayServer.on('listening', () => {
@@ -175,12 +188,7 @@ function isOfflineError(error) { return /not online|offline|couldn't find|no liv
 async function connectLive(username) {
   const normalized = String(username || '').trim().replace(/^@/, '');
   if (!normalized) throw new Error('Escribe un usuario de TikTok LIVE.');
-  if (connectionMode !== 'fallback') {
-    const modeLabel = connectionMode === 'server' ? 'Server' : connectionMode === 'browser' ? 'Browser' : 'Socket';
-    const message = `Modo ${modeLabel} seleccionado. Configura primero el relay/proveedor de eventos de LIRIEN; no se solicitarán contraseñas ni cookies.`;
-    liveConnectionState = 'error'; liveState.connection = 'error'; emitUi('connectionError', { message, reason: 'transport-not-configured', connectionMode });
-    return { connected: false, error: message, connectionMode };
-  }
+  if (!connectionModes.has(connectionMode)) connectionMode = 'server';
   disconnectLive(); liveUsername = normalized; liveConnectionState = 'searching'; liveState.username = `@${normalized}`; liveState.connection = 'searching'; emitUi('connectionSearching', { username: normalized });
   liveConnection = new TikTokLiveConnection(normalized, { enableExtendedGiftInfo: true });
   liveConnection.on(ControlEvent.ERROR, (error) => { tiktokConnected = false; liveConnectionState = 'error'; liveState.connection = 'error'; emitUi('connectionError', { message: error?.message || 'Error del conector LIVE', reason: 'error' }); });
@@ -218,13 +226,16 @@ else {
     if (win.isMinimized()) win.restore();
     win.focus();
   });
-  app.whenReady().then(async () => { loadGiftConfig(); loadOverlayLayout(); eventStreamReady = true; createWindow(); await startOverlayServer(); });
-  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: 'Motor local preparado', overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0 }));
+  app.whenReady().then(async () => { loadGiftConfig(); loadOverlayLayout(); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); tiktokAuth.load(); eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
+  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: 'Motor local preparado', overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, tiktokAuth: tiktokAuth?.status?.() }));
   ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT }; });
   ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT }; });
   ipcMain.handle('mara:connect-live', async (_event, username) => { try { return await connectLive(username); } catch (error) { const message = error?.message || 'No se pudo conectar al LIVE.'; emitUi('connectionError', { message, reason: isOfflineError(error) ? 'offline' : 'error' }); return { connected: false, error: message }; } });
   ipcMain.handle('mara:disconnect-live', () => { disconnectLive(); return { connected: false }; });
   ipcMain.handle('mara:set-connection-mode', (_event, mode) => { connectionMode = connectionModes.has(String(mode)) ? String(mode) : 'fallback'; return { ok: true, connectionMode }; });
+  ipcMain.handle('mara:tiktok-auth-status', () => tiktokAuth?.status?.() || { configured: false, connected: false });
+  ipcMain.handle('mara:start-tiktok-auth', async () => { try { return await tiktokAuth.start(); } catch (error) { const message = error?.message || 'No se pudo iniciar la autorización de TikTok.'; emitUi('tiktokAuthError', { message }); return { ok: false, error: message, auth: tiktokAuth.status() }; } });
+  ipcMain.handle('mara:logout-tiktok', async () => tiktokAuth.logout());
   ipcMain.handle('mara:get-gift-config', () => giftConfig);
   ipcMain.handle('mara:set-gift-config', (_event, config) => { giftConfig = { ...defaultGiftConfig, ...(config || {}) }; saveGiftConfig(); return { ok: true }; });
   ipcMain.handle('mara:get-overlay-layout', () => overlayLayout);

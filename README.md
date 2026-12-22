@@ -40,9 +40,10 @@ Las cartas se almacenan localmente dentro de `client/src/data/`. El motor de ide
 - **Escritorio:** Electron 39.
 - **Proceso principal:** `desktop/main.cjs`.
 - **Preload seguro:** `desktop/preload.cjs`.
-- **Overlay local:** servidor HTTP en `127.0.0.1:8790`.
-- **Conector LIVE:** `tiktok-live-connector` 2.1.0, usado como conector no oficial por username.
-- **Persistencia local:** configuración de regalos y layout del overlay en el directorio `userData` de Electron.
+- **Overlay local:** servidor HTTP persistente en `127.0.0.1:8790`, con perfil principal LIRIEN y vista móvil.
+- **Transporte LIVE:** modo visible `Server`; usa el conector actual como fallback local mientras se configura un relay de producción.
+- **Autorización TikTok:** Login Kit Desktop OAuth 2.0 + PKCE mediante callback local `127.0.0.1:8791`.
+- **Persistencia local:** configuración de regalos, layout, perfil del overlay y tokens OAuth cifrados en el directorio `userData` de Electron.
 - **Resolución objetivo:** overlay vertical 9:16 para TikTok LIVE Studio.
 
 ## Rutas y endpoints locales
@@ -51,6 +52,12 @@ La aplicación expone el overlay en:
 
 ```text
 http://127.0.0.1:8790/lirien-overlay/index.html
+
+Vista móvil:
+
+```text
+http://127.0.0.1:8790/lirien-overlay/mobile.html
+```
 ```
 
 Los endpoints internos disponibles son:
@@ -59,6 +66,8 @@ Los endpoints internos disponibles son:
 GET /api/mara/health
 GET /api/mara/state
 GET /api/mara/layout
+GET /api/mara/activity
+GET /api/mara/profile
 GET /api/mara/test-event?kind=rosita
 
 Las rutas equivalentes de identidad pública son `/api/lirien/health`, `/api/lirien/state`, `/api/lirien/layout` y `/api/lirien/test-event`. Las rutas MARA se conservan únicamente como aliases de compatibilidad.
@@ -104,9 +113,11 @@ El renderer se construye con base relativa para funcionar dentro de `app.asar` y
 6. Ejecutar eventos simulados desde `EVENTOS DE PRUEBA`.
 7. Abrir la URL del overlay en una ventana separada.
 8. Cargar la URL como fuente web en TikTok LIVE Studio cuando se realice la prueba de transmisión.
-9. Repetir la prueba con una cuenta que tenga un LIVE activo.
+9. Configurar las credenciales TikTok Developer mediante `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` y, si aplica, `TIKTOK_REDIRECT_URI`.
+10. Pulsar `AUTORIZAR` en LIRIEN y completar el consentimiento visible de TikTok.
+11. Repetir la prueba con una cuenta que tenga un LIVE activo.
 
-No se solicitan contraseñas ni cookies de TikTok. La primera integración usa el username público del LIVE. El Login Kit u OAuth oficial queda para una fase posterior cuando AGEW MARK disponga de credenciales de TikTok Developer y una redirect URI autorizada.
+No se solicitan contraseñas ni cookies dentro de LIRIEN. La autorización oficial usa OAuth 2.0 + PKCE, valida `state`, intercambia el código en el proceso principal y guarda los tokens con `safeStorage` de Electron. TikTok debe tener registrada la redirect URI de escritorio, por defecto `http://127.0.0.1:8791/oauth/tiktok/callback`. La autorización de cuenta no garantiza por sí sola permisos de regalos/eventos LIVE: esos scopes o el relay de eventos deben estar aprobados y configurados por TikTok.
 
 ## Qué falta para cerrar la hoja de ruta
 
@@ -122,7 +133,7 @@ La arquitectura y la ruta local ya están implementadas. Falta validar la carga 
 
 ### Paso 7 — Administración y configuración
 
-El editor interno, la configuración de regalos, la persistencia del layout y el panel de configuración de producción ya están disponibles. El panel guarda voz, modo de respuesta, duración, intensidad visual, Fan Club, respuesta automática y enfriamiento entre eventos. La voz real se conectará cuando se integre el módulo TTS. La conexión oficial OAuth no debe simularse.
+El editor interno, la configuración de regalos, la persistencia del layout, el perfil principal del overlay y el panel de configuración de producción ya están disponibles. El panel guarda voz, modo de respuesta, duración, intensidad visual, Fan Club, respuesta automática y enfriamiento entre eventos. La autorización oficial OAuth + PKCE está integrada en el proceso principal, pero requiere las credenciales de la app TikTok Developer y los scopes aprobados para eventos LIVE.
 
 ### Paso 8 — Validación de entrega
 

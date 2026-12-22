@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, Check, Clipboard, ExternalLink, Eye, Info, Link2, LoaderCircle, Play, Radio, RefreshCw, Settings, Sparkles, Users, Wifi, WifiOff, Zap } from "lucide-react";
+import { Activity, Check, Clipboard, ExternalLink, Eye, Info, Link2, LoaderCircle, Play, Radio, RefreshCw, Settings, ShieldCheck, Sparkles, Users, Wifi, WifiOff, Zap } from "lucide-react";
 import Overlay from "./Overlay";
 import { connectionLabel, initialMaraOverlayState, type MaraConnectionState, type MaraOverlayState } from "../mara-state";
 import { oracleIdentity } from "../oracle/OracleIdentity";
@@ -10,6 +10,7 @@ type MaraStatus = {
   platform: string;
   voice: string;
   overlayUrl: string;
+  mobileOverlayUrl?: string;
   overlayRunning?: boolean;
   overlayError?: string;
   tiktokConnected?: boolean;
@@ -25,7 +26,7 @@ type GiftRule = { action: string; cards: number; queueMove: number; animation: s
 type GiftOption = { id: string; name: string; icon?: string; diamondCount?: number };
 type LirienSettings = { voice: "local" | "silent"; responseMode: "brief" | "extended"; responseDuration: number; animationIntensity: "soft" | "standard" | "high"; fanClubEnabled: boolean; autoResponse: boolean; eventCooldown: number };
 
-const defaultStatus: MaraStatus = { version: "1.0.4", platform: "Windows", voice: "Motor local preparado", overlayUrl: "http://127.0.0.1:8790/lirien-overlay/index.html", overlayRunning: false, tiktokConnected: false, liveConnectionState: "waiting", eventStreamReady: true, liveUsername: "@mragew.games", connection: "waiting", overlayPort: 8790 };
+const defaultStatus: MaraStatus = { version: "1.0.4", platform: "Windows", voice: "Motor local preparado", overlayUrl: "http://127.0.0.1:8790/lirien-overlay/index.html", mobileOverlayUrl: "http://127.0.0.1:8790/lirien-overlay/mobile.html", overlayRunning: false, tiktokConnected: false, liveConnectionState: "waiting", eventStreamReady: true, liveUsername: "@mragew.games", connection: "waiting", connectionMode: "server", overlayPort: 8790 };
 const defaultLirienSettings: LirienSettings = { voice: "local", responseMode: "extended", responseDuration: 12, animationIntensity: "standard", fanClubEnabled: true, autoResponse: true, eventCooldown: 4 };
 
 const giftNameInSpanish = (name: string) => {
@@ -86,14 +87,16 @@ export default function Home() {
   const [giftSelections, setGiftSelections] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem("mara-gift-selections") || "{}"); } catch { return {}; } });
   const [appSettings, setAppSettings] = useState<LirienSettings>(() => { try { return { ...defaultLirienSettings, ...JSON.parse(localStorage.getItem("lirien-settings") || "{}") }; } catch { return defaultLirienSettings; } });
   const [draftSettings, setDraftSettings] = useState<LirienSettings>(appSettings);
-  const [connectionMode, setConnectionMode] = useState<"server" | "browser" | "socket" | "fallback">("fallback");
+  const [connectionMode, setConnectionMode] = useState<"server" | "browser" | "socket" | "fallback">("server");
+  const [tiktokAuth, setTiktokAuth] = useState<MaraTikTokAuthStatus>({ configured: false, connected: false });
   const giftLabels: Record<string, string> = { follow: "Seguidor", taps1000: "1.000 taps", rosita: "Rosita", quiereMe: "Quiéreme / Fan Club", corazonCoreano: "Corazón coreano", rosquilla: "Rosquilla", corazonManos: "Corazón con las manos" };
   const visibleGifts = useMemo(() => visibleGiftOptions(giftCatalog), [giftCatalog]);
 
   useEffect(() => {
     const splash = window.setTimeout(() => setLoading(false), 5000);
     const desktop = window.maraDesktop;
-    desktop?.getStatus?.().then((next) => { const liveConnectionState = next.liveConnectionState || next.connection || (next.tiktokConnected ? "connected" : "waiting"); setStatus({ ...defaultStatus, ...next, liveConnectionState, connection: liveConnectionState }); setConnectionMode(next.connectionMode || "fallback"); setLiveInput(next.liveUsername || "@mragew.games"); setOverlayState((previous) => ({ ...previous, username: next.liveUsername || previous.username, followerCount: Number(next.followerCount || previous.followerCount || 0), connection: liveConnectionState })); });
+    desktop?.getStatus?.().then((next) => { const liveConnectionState = next.liveConnectionState || next.connection || (next.tiktokConnected ? "connected" : "waiting"); setStatus({ ...defaultStatus, ...next, liveConnectionState, connection: liveConnectionState }); setConnectionMode(next.connectionMode || "server"); setLiveInput(next.liveUsername || "@mragew.games"); setOverlayState((previous) => ({ ...previous, username: next.liveUsername || previous.username, followerCount: Number(next.followerCount || previous.followerCount || 0), connection: liveConnectionState })); });
+    desktop?.getTikTokAuthStatus?.().then((auth) => { if (auth) setTiktokAuth(auth); });
     desktop?.getGiftConfig?.().then((config) => { if (config) setGiftRules((previous) => ({ ...previous, ...config })); });
     const unsubscribe = desktop?.onEvent?.((event) => {
       const data = event.data || {};
@@ -101,6 +104,9 @@ export default function Home() {
       if (event.type === "connectionSearching") { setStatus((previous) => ({ ...previous, liveConnectionState: "searching", connection: "searching" })); setOverlayState((previous) => ({ ...previous, connection: "searching" })); }
       if (event.type === "connectionError" || event.type === "error") { const liveConnectionState = data.reason === "offline" ? "offline" : "error"; setStatus((previous) => ({ ...previous, tiktokConnected: false, liveConnectionState, connection: liveConnectionState, eventStreamReady: true })); setOverlayState((previous) => ({ ...previous, connection: liveConnectionState, ticker: String(data.message || "No se pudo conectar al LIVE."), timestamp: Date.now() })); setToast(String(data.message || "No se pudo conectar al LIVE.")); }
       if (event.type === "streamEnd") { setStatus((previous) => ({ ...previous, tiktokConnected: false, liveConnectionState: "ended", connection: "ended", eventStreamReady: true })); setToast("LIVE finalizado. El overlay y las pruebas siguen disponibles."); }
+      if (event.type === "tiktokAuth") setTiktokAuth(data as unknown as MaraTikTokAuthStatus);
+      if (event.type === "tiktokAuthError") setToast(String(data.message || "No se completó la autorización de TikTok."));
+      if (event.type === "tiktokAuthPending") setToast("Se abrió TikTok para autorizar LIRIEN en el navegador.");
       if (["chat", "gift", "follow", "like", "share", "member", "viewers", "streamEnd"].includes(event.type)) { setOverlayState((previous) => ({ ...previous, ...localTestState(event.type === "gift" ? eventGiftKind(String(data.gift || data.giftName || "")) : event.type === "chat" ? "chat" : event.type === "follow" ? "follow" : event.type === "streamEnd" ? "chat" : "taps", previous), viewerCount: event.type === "viewers" ? Number(data.count || data.viewerCount || previous.viewerCount) : previous.viewerCount, activity: [{ type: event.type, user: String(data.user || "@usuario"), gift: String(data.gift || ""), action: event.type === "gift" ? "Regla de regalo" : `${event.type} · sin cartas`, cards: event.type === "gift" ? Number(data.cards || 1) : 0, state: "Recibido", timestamp: Date.now() }, ...(previous.activity || [])].slice(0, 12), chat: event.type === "chat" && data.comment ? [{ user: String(data.user || "usuario"), comment: String(data.comment) }, ...previous.chat].slice(0, 6) : previous.chat })); setToast(`Evento recibido: ${event.type.toUpperCase()}.`); }
     });
     return () => { unsubscribe?.(); window.clearTimeout(splash); };
@@ -122,6 +128,8 @@ export default function Home() {
   const loadGifts = async () => { const result = await window.maraDesktop?.getGifts?.(liveInput); if (result?.ok) { setGiftCatalog(result.gifts || []); notify(`${visibleGiftOptions(result.gifts || []).length} regalos relevantes filtrados del catálogo real.`); } else notify(result?.error || "TikTok no devolvió regalos. Verifica que el usuario tenga LIVE."); };
   const updateGiftSelection = (key: string, value: string) => { const next = { ...giftSelections, [key]: value }; setGiftSelections(next); localStorage.setItem("mara-gift-selections", JSON.stringify(next)); const mapped = Object.fromEntries(Object.entries(next).filter(([, id]) => id).map(([ruleKey, id]) => [id, giftRules[ruleKey]])); window.maraDesktop?.setGiftConfig?.({ ...giftRules, ...mapped }); };
   const changeConnectionMode = async (mode: "server" | "browser" | "socket" | "fallback") => { setConnectionMode(mode); await window.maraDesktop?.setConnectionMode?.(mode); setStatus((previous) => ({ ...previous, connectionMode: mode })); notify(`Transporte seleccionado: ${mode === "server" ? "Server" : mode === "browser" ? "Browser" : mode === "socket" ? "Socket" : "Fallback local"}.`); };
+  const authorizeTikTok = async () => { const result = await window.maraDesktop?.startTikTokAuth?.(); if (result?.auth) setTiktokAuth(result.auth); if (result?.error) notify(result.error); else if (result?.pending) notify("Autoriza LIRIEN en la ventana de TikTok y vuelve aquí."); };
+  const logoutTikTok = async () => { const next = await window.maraDesktop?.logoutTikTok?.(); if (next) setTiktokAuth(next); notify("Autorización de TikTok retirada de LIRIEN."); };
 
   if (loading) return <main className="mara-splash"><div className="splash-grid" /><div className="splash-card"><div className="splash-orb"><span className="splash-ring ring-one" /><span className="splash-ring ring-two" /><img src={publicAsset("assets/lirien-hologram-approved.png")} alt="Holograma de LIRIEN" /></div><p className="splash-eyebrow">{oracleIdentity.sourceCompany} PRESENTA</p><h1>{oracleIdentity.publicName}</h1><h2>{oracleIdentity.descriptor}</h2><div className="splash-company">AGEW MARK</div><div className="splash-progress"><span /></div><p className="splash-status"><LoaderCircle size={13} className="spin" /> Inicializando LIRIEN Desktop...</p></div></main>;
 
@@ -132,7 +140,8 @@ export default function Home() {
       <aside className="admin-controls">
         <div className="admin-panel-heading"><div><span className="eyebrow">CONTROL ROOM</span><h2>Datos del LIVE</h2></div><Activity size={18} /></div>
         <label className="admin-input-label">USUARIO LIVE<input value={liveInput} onChange={(event) => setLiveInput(event.target.value)} placeholder="@mragew.games" /></label>
-        <label className="admin-input-label">TRANSPORTE DE EVENTOS<select value={connectionMode} onChange={(event) => changeConnectionMode(event.target.value as typeof connectionMode)}><option value="server">Server · recomendado</option><option value="browser">Browser · respaldo autorizado</option><option value="socket">Socket · WebSocket</option><option value="fallback">Fallback · conector actual</option></select></label>
+        <div className={`auth-card ${tiktokAuth.connected ? "auth-connected" : ""}`}><div><span className="eyebrow">AUTORIZACIÓN TIKTOK</span><b>{tiktokAuth.connected ? `Cuenta autorizada ${tiktokAuth.username || ""}` : "Cuenta no autorizada"}</b><small>{tiktokAuth.configured ? "OAuth 2.0 + PKCE · sin contraseña ni cookies en LIRIEN" : "Configura las credenciales de la app TikTok para activar Login Kit"}</small></div>{tiktokAuth.connected ? <button className="admin-secondary" onClick={logoutTikTok}>SALIR</button> : <button className="admin-primary" onClick={authorizeTikTok} disabled={!tiktokAuth.configured}><ShieldCheck size={14} /> AUTORIZAR</button>}</div>
+        <label className="admin-input-label">TRANSPORTE DE EVENTOS<div className="server-mode-card"><b>SERVER</b><small>Servidor local LIRIEN + conexión LIVE. El fallback técnico se mantiene interno.</small></div></label>
         <div className="admin-actions"><button className="admin-primary" onClick={connectLive} disabled={connecting}><Wifi size={15} /> {connecting ? "BUSCANDO..." : "CONECTAR LIVE"}</button>{(status.tiktokConnected || status.connection === "searching") && <button className="admin-danger" onClick={disconnectLive}><WifiOff size={15} /> DESCONECTAR</button>}</div>
         <div className={`admin-status status-${status.liveConnectionState || "waiting"}`}><span /> {connectionLabel(status.liveConnectionState || "waiting")}<small>{status.tiktokConnected ? status.liveUsername : "Overlay independiente"}</small></div>
         <div className="admin-divider" />
@@ -150,7 +159,7 @@ export default function Home() {
         <div className="admin-divider" />
         <div className="admin-panel-heading compact"><div><span className="eyebrow">SERVIDOR OVERLAY</span><h2>{status.overlayRunning ? "Activo" : "Detenido"}</h2></div><Eye size={17} /></div>
         <p className="admin-copy">Esta es la escena que TikTok LIVE Studio cargará como fuente web.</p>{status.overlayError && <div className="admin-status status-error"><span /> {status.overlayError}</div>}
-        <div className="overlay-url-small">{status.overlayUrl}</div>
+        <div className="overlay-url-small"><b>Desktop / LIVE Studio</b>{status.overlayUrl}<b>Vista móvil</b>{status.mobileOverlayUrl || `${status.overlayUrl.replace("/index.html", "")}/mobile.html`}</div>
         <div className="admin-actions"><button className="admin-secondary" onClick={startOverlay}><Play size={14} /> INICIAR</button><button className="admin-secondary" onClick={restartOverlay}><RefreshCw size={14} /> REINICIAR</button></div>
         <div className="admin-actions"><button className="admin-secondary" onClick={copyOverlay}>{copied ? <Check size={14} /> : <Clipboard size={14} />} {copied ? "COPIADA" : "COPIAR URL"}</button><button className="admin-secondary" onClick={openOverlay}><ExternalLink size={14} /> ABRIR</button></div>
       </aside>

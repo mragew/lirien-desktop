@@ -35,10 +35,10 @@ export const oracleIdentity: OracleIdentity = {
 };
 
 export const oracleGiftRules: OracleGiftRule[] = [
-  { gift: "SEGUIDOR", reading: "consejo breve" },
-  { gift: "1.000 TAPS", reading: "1 carta" },
+  { gift: "SEGUIDOR", reading: "bienvenida y preguntas generales" },
+  { gift: "1.000 TAPS", reading: "selección de persona · sin cartas" },
   { gift: "ROSITA", reading: "1 carta" },
-  { gift: "QUIÉREME", reading: "2 cartas + Fan Club" },
+  { gift: "QUIÉREME", reading: "Fan Club · sin cartas" },
   { gift: "CORAZÓN COREANO", reading: "1 carta + 1 posición" },
   { gift: "ROSQUILLA", reading: "2 cartas + 3 posiciones" },
   { gift: "CORAZÓN CON LAS MANOS", reading: "3 cartas + respuesta" },

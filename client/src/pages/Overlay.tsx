@@ -1,15 +1,32 @@
-import { useEffect, useState, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from "react";
 import { Heart, Radio, Sparkles, Users } from "lucide-react";
 import { connectionLabel, initialMaraOverlayState, type MaraOverlayState } from "../mara-state";
 import { oracleGiftRules, oracleIdentity } from "../oracle/OracleIdentity";
+import { publicAsset } from "../asset-url";
 import { readOverlayLayout, type OverlayLayout, type OverlayLayoutKey } from "../overlay-layout";
 
-const cardCatalog: Record<string, { title: string; image: string }> = {
-  "EL ORIGEN": { title: "El Origen", image: "/assets/cards/01-el-origen.jpg" },
-  "LA VISIÓN": { title: "La Visión", image: "/assets/cards/02-la-vision.jpg" },
-  "LA ESENCIA": { title: "La Esencia", image: "/assets/cards/03-la-esencia.jpg" },
-  "LA VOZ": { title: "La Voz", image: "/assets/cards/04-la-voz.jpg" },
-};
+const cardCatalog: Array<{ title: string; image: string; aliases: string[] }> = [
+  ["El Origen", "01-el-origen.jpg", ["EL ORIGEN", "ORIGEN"]],
+  ["La Visión", "02-la-vision.jpg", ["LA VISIÓN", "LA VISION", "VISION"]],
+  ["La Esencia", "03-la-esencia.jpg", ["LA ESENCIA", "ESENCIA"]],
+  ["La Voz", "04-la-voz.jpg", ["LA VOZ", "VOZ"]],
+  ["El Cliente", "05-el-cliente.jpg", ["EL CLIENTE", "CLIENTE"]],
+  ["El Camino", "06-el-camino.jpg", ["EL CAMINO", "CAMINO"]],
+  ["La Presencia", "07-la-presencia.jpg", ["LA PRESENCIA", "PRESENCIA"]],
+  ["La Conexión", "08-la-conexion.jpg", ["LA CONEXIÓN", "LA CONEXION", "CONEXION"]],
+  ["La Comunidad", "09-la-comunidad.jpg", ["LA COMUNIDAD", "COMUNIDAD"]],
+  ["La Señal", "10-la-senal.jpg", ["LA SEÑAL", "LA SENAL", "SEÑAL", "SENAL"]],
+  ["La Forma", "11-la-forma.jpg", ["LA FORMA", "FORMA"]],
+  ["La Materia", "12-la-materia.jpg", ["LA MATERIA", "MATERIA"]],
+  ["La Experiencia", "13-la-experiencia.jpg", ["LA EXPERIENCIA", "EXPERIENCIA"]],
+  ["El Detalle", "14-el-detalle.jpg", ["EL DETALLE", "DETALLE"]],
+  ["La Huella", "15-la-huella.jpg", ["LA HUELLA", "HUELLA"]],
+  ["El Impulso", "16-el-impulso.jpg", ["EL IMPULSO", "IMPULSO"]],
+  ["El Riesgo", "17-el-riesgo.jpg", ["EL RIESGO", "RIESGO"]],
+  ["La Oportunidad", "18-la-oportunidad.jpg", ["LA OPORTUNIDAD", "OPORTUNIDAD"]],
+  ["La Expansión", "19-la-expansion.jpg", ["LA EXPANSIÓN", "LA EXPANSION", "EXPANSION"]],
+  ["El Reconocimiento", "20-el-reconocimiento.jpg", ["EL RECONOCIMIENTO", "RECONOCIMIENTO"]],
+].map(([title, image, aliases]) => ({ title: title as string, image: image as string, aliases: aliases as string[] }));
 
 function useOverlayState(livePreview: boolean) {
   const [state, setState] = useState<MaraOverlayState>(initialMaraOverlayState);
@@ -20,7 +37,7 @@ function useOverlayState(livePreview: boolean) {
       try {
         const response = await fetch("/api/lirien/state", { cache: "no-store" });
         if (response.ok && active) setState(await response.json());
-      } catch { /* conserva el último estado durante el arranque */ }
+      } catch { /* mantiene el último estado durante el arranque */ }
     };
     load();
     const timer = window.setInterval(load, 700);
@@ -37,7 +54,7 @@ function useOverlayLayout(preview: boolean) {
     const refresh = async () => {
       try {
         const response = await fetch("/api/lirien/layout", { cache: "no-store" });
-        if (response.ok && active) setLayout(await response.json());
+        if (response.ok && active) setLayout(response ? await response.json() : readOverlayLayout());
       } catch { if (active) setLayout(readOverlayLayout()); }
     };
     refresh();
@@ -49,12 +66,23 @@ function useOverlayLayout(preview: boolean) {
 }
 
 function layoutStyle(item: OverlayLayout[OverlayLayoutKey]): CSSProperties {
-  return { left: `${item.x}%`, top: `${item.y}%`, width: `${item.width}%`, height: `${item.height}%`, opacity: item.visible ? item.opacity : 0, display: item.visible ? undefined : "none", transform: item.rotation ? `rotate(${item.rotation}deg)` : undefined, filter: item.tone ? `hue-rotate(${item.tone}deg)` : undefined };
+  return {
+    left: `${item.x}%`, top: `${item.y}%`, width: `${item.width}%`, height: `${item.height}%`,
+    opacity: item.visible ? item.opacity : 0,
+    display: item.visible ? undefined : "none",
+    transform: `${item.rotation ? `rotate(${item.rotation}deg)` : ""} scale(${item.scale ?? 1})`,
+    filter: item.tone ? `hue-rotate(${item.tone}deg)` : undefined,
+    animationPlayState: item.animationEnabled === false ? "paused" : "running",
+    ["--overlay-speed" as string]: String(Math.max(0.25, Math.min(3, item.animationSpeed ?? 1))),
+  } as CSSProperties;
 }
 
 function cardForState(state: MaraOverlayState) {
-  const key = String(state.activeGift || state.readingTitle || "EL ORIGEN").toUpperCase();
-  return Object.entries(cardCatalog).find(([title]) => key.includes(title))?.[1] || cardCatalog["EL ORIGEN"];
+  const key = `${state.activeGift || ""} ${state.readingTitle || ""}`.toUpperCase();
+  const matched = cardCatalog.find((card) => card.aliases.some((alias) => key.includes(alias)));
+  if (matched) return matched;
+  const seed = Math.max(0, Number(state.timestamp || 0));
+  return cardCatalog[Math.floor(seed / 1000) % cardCatalog.length];
 }
 
 export default function Overlay({ preview = false, stateOverride, layout: layoutOverride, onSelectElement, selectedElement }: { preview?: boolean; stateOverride?: MaraOverlayState; layout?: OverlayLayout; onSelectElement?: (key: OverlayLayoutKey) => void; selectedElement?: OverlayLayoutKey }) {
@@ -63,24 +91,24 @@ export default function Overlay({ preview = false, stateOverride, layout: layout
   const savedLayout = useOverlayLayout(preview);
   const layout = layoutOverride || savedLayout;
   const connected = state.connection === "connected";
-  const card = cardForState(state);
+  const card = useMemo(() => cardForState(state), [state.activeGift, state.readingTitle, state.timestamp]);
   const select = (event: MouseEvent, key: OverlayLayoutKey) => { if (!onSelectElement) return; event.stopPropagation(); onSelectElement(key); };
   return (
     <main className={`mara-overlay-scene ${preview ? "mara-overlay-preview" : "mara-overlay-standalone"} animation-${state.animation}`}>
       <div className="overlay-noise" /><div className="overlay-scanline" />
       <header className={`overlay-brand ${selectedElement === "brand" ? "editor-selected" : ""}`} data-editor-key="brand" style={layoutStyle(layout.brand)} onClick={(event) => select(event, "brand")}>
-        <img src="/assets/branding/agew-mark-logo-reference.png" alt="AGEW MARK" />
+        <img src={publicAsset("assets/branding/agew-mark-logo-reference.png")} alt="AGEW MARK" />
         <div><span>{oracleIdentity.publicName} : {oracleIdentity.descriptor}</span><small>de {oracleIdentity.sourceCompany} · {oracleIdentity.publicName} EN VIVO · TikTok LIVE · {state.username}</small></div>
         <div className={`overlay-live-state ${connected ? "is-connected" : ""}`}><Radio size={14} /> {connectionLabel(state.connection)}</div>
       </header>
       <section className={`overlay-hero ${selectedElement === "hero" ? "editor-selected" : ""}`} data-editor-key="hero" style={layoutStyle(layout.hero)} onClick={(event) => select(event, "hero")}>
         <div className="overlay-aura" /><div className="overlay-orbit orbit-a" /><div className="overlay-orbit orbit-b" /><div className="overlay-chip"><Sparkles size={13} /> HOLOGRAMA ACTIVO</div>
-        <div className="mara-hologram" aria-label={oracleIdentity.hologramAlt}><div className="mara-hologram-particles" /><div className="mara-hologram-scan" /><img className="overlay-mara" src={oracleIdentity.hologramAsset} alt={oracleIdentity.hologramAlt} /><div className="mara-hologram-core" /></div>
+        <div className="mara-hologram" aria-label={oracleIdentity.hologramAlt}><div className="mara-hologram-particles" /><div className="mara-hologram-scan" /><img className="overlay-mara" src={publicAsset("assets/lirien-hologram-approved.png")} alt={oracleIdentity.hologramAlt} /><div className="mara-hologram-core" /></div>
         <div className="overlay-user"><span>{state.username}</span><small>{state.viewerCount || "—"} espectadores</small></div>
       </section>
       <section className="overlay-reading">
         <div className={`overlay-question ${selectedElement === "question" ? "editor-selected" : ""}`} data-editor-key="question" style={layoutStyle(layout.question)} onClick={(event) => select(event, "question")}><small>RESPONDIENDO A</small><strong>{state.activeUser}</strong><span>{state.activeEvent === "idle" ? "Vista previa del LIVE" : state.activeEvent}</span></div>
-        <div className={`overlay-card ${selectedElement === "card" ? "editor-selected" : ""}`} data-editor-key="card" style={layoutStyle(layout.card)} onClick={(event) => select(event, "card")}><img className="overlay-card-image" src={card.image} alt={`Carta ${card.title}`} /><span>{state.cards ? `${state.cards} ${state.cards === 1 ? "CARTA" : "CARTAS"}` : "LECTURA"}</span><b>{state.readingTitle}</b></div>
+        <div className={`overlay-card ${selectedElement === "card" ? "editor-selected" : ""}`} data-editor-key="card" style={layoutStyle(layout.card)} onClick={(event) => select(event, "card")}><img className="overlay-card-image" src={publicAsset(`assets/cards/${card.image}`)} alt={`Carta ${card.title}`} onError={(event) => { event.currentTarget.src = publicAsset("assets/cards/01-el-origen.jpg"); }} /><span>{state.cards ? `${state.cards} ${state.cards === 1 ? "CARTA" : "CARTAS"}` : "CARTA EN ESPERA"}</span><b>{state.cards ? card.title : "Se activa con un regalo"}</b></div>
         <div className={`overlay-response ${selectedElement === "response" ? "editor-selected" : ""}`} data-editor-key="response" style={layoutStyle(layout.response)} onClick={(event) => select(event, "response")}><h2>{oracleIdentity.responseLabel}:</h2><p>{state.readingText}</p></div>
       </section>
       <div className={`overlay-ticker ${selectedElement === "ticker" ? "editor-selected" : ""}`} data-editor-key="ticker" style={layoutStyle(layout.ticker)} onClick={(event) => select(event, "ticker")}><Sparkles size={14} /><span>{state.ticker}</span><i>EN VIVO</i></div>

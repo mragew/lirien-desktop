@@ -20,9 +20,9 @@ const giftRepeatBuffer = new Map();
 const OVERLAY_PORT = 8790;
 const defaultGiftConfig = {
   follow: { action: 'preguntas simples ilimitadas', cards: 0, queueMove: 0, animation: 'violet', response: true },
-  taps1000: { action: 'persona activa aleatoria', cards: 1, queueMove: 0, animation: 'scan', response: false },
+  taps1000: { action: 'seleccionar persona activa', cards: 0, queueMove: 0, animation: 'scan', response: false },
   rosita: { action: 'lectura', cards: 1, queueMove: 0, animation: 'rose', response: false },
-  quiereMe: { action: 'lectura + Fan Club', cards: 2, queueMove: 0, animation: 'heart', response: false },
+  quiereMe: { action: 'Fan Club · sin cartas', cards: 0, queueMove: 0, animation: 'heart', response: false },
   corazonCoreano: { action: 'lectura', cards: 1, queueMove: 1, animation: 'rise', response: false },
   rosquilla: { action: 'lectura', cards: 2, queueMove: 3, animation: 'gold', response: false },
   corazonManos: { action: 'lectura completa', cards: 3, queueMove: 0, animation: 'burst', response: true },
@@ -32,14 +32,14 @@ function giftConfigFile() { return path.join(app.getPath('userData'), 'mara-gift
 function loadGiftConfig() { try { giftConfig = { ...defaultGiftConfig, ...JSON.parse(fs.readFileSync(giftConfigFile(), 'utf8')) }; } catch {} }
 function saveGiftConfig() { try { fs.mkdirSync(path.dirname(giftConfigFile()), { recursive: true }); fs.writeFileSync(giftConfigFile(), JSON.stringify(giftConfig, null, 2)); } catch {} }
 const defaultOverlayLayout = {
-  brand: { label: 'Logo y encabezado', visible: true, x: 5, y: 2, width: 90, height: 8, opacity: 1, rotation: 0, tone: 0 },
-  hero: { label: 'Holograma de LIRIEN', visible: true, x: 5, y: 9, width: 90, height: 45, opacity: 1, rotation: 0, tone: 0 },
-  question: { label: 'Pregunta', visible: true, x: 54, y: 29, width: 41, height: 6, opacity: 1, rotation: 0, tone: 0 },
-  card: { label: 'Carta', visible: true, x: 68, y: 36, width: 22, height: 16, opacity: 1, rotation: 0, tone: 0 },
-  response: { label: 'Respuesta', visible: true, x: 54, y: 53, width: 42, height: 15, opacity: 1, rotation: 0, tone: 0 },
-  ticker: { label: 'Ticker de eventos', visible: true, x: 5, y: 36.5, width: 90, height: 3.2, opacity: 1, rotation: 0, tone: 0 },
-  fanTicker: { label: 'Ticker Fan Club', visible: true, x: 5, y: 40, width: 90, height: 3.2, opacity: 1, rotation: 0, tone: 0 },
-  footer: { label: 'Cuaderno y fila', visible: true, x: 54, y: 70, width: 42, height: 20, opacity: 1, rotation: 0, tone: 0 },
+  brand: { label: 'Logo y encabezado', visible: true, x: 5, y: 2, width: 90, height: 8, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
+  hero: { label: 'Holograma de LIRIEN', visible: true, x: 5, y: 9, width: 90, height: 45, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
+  question: { label: 'Pregunta', visible: true, x: 54, y: 29, width: 41, height: 6, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
+  card: { label: 'Carta', visible: true, x: 68, y: 36, width: 22, height: 16, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
+  response: { label: 'Respuesta', visible: true, x: 54, y: 53, width: 42, height: 15, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
+  ticker: { label: 'Ticker de eventos', visible: true, x: 5, y: 36.5, width: 90, height: 3.2, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
+  fanTicker: { label: 'Ticker Fan Club', visible: true, x: 5, y: 40, width: 90, height: 3.2, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
+  footer: { label: 'Cuaderno y fila', visible: true, x: 54, y: 70, width: 42, height: 20, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
 };
 let overlayLayout = { ...defaultOverlayLayout };
 function overlayLayoutFile() { return path.join(app.getPath('userData'), 'lirien-overlay-layout.json'); }
@@ -56,6 +56,15 @@ const liveState = {
 };
 
 function rendererRoot() { return path.join(__dirname, '..', 'dist', 'public'); }
+function assetStatus() {
+  const root = rendererRoot();
+  return {
+    rendererRoot: root,
+    index: fs.existsSync(path.join(root, 'index.html')),
+    hologram: fs.existsSync(path.join(root, 'assets', 'lirien-hologram-approved.png')),
+    cards: fs.existsSync(path.join(root, 'assets', 'cards', '01-el-origen.jpg')),
+  };
+}
 function mimeType(filePath) {
   const ext = path.extname(filePath).toLowerCase();
   return ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2' })[ext] || 'application/octet-stream';
@@ -127,7 +136,7 @@ function startOverlayServer() {
     const requestUrl = new URL(request.url || '/', `http://127.0.0.1:${OVERLAY_PORT}`);
     if (requestUrl.pathname === '/api/mara/state' || requestUrl.pathname === '/api/lirien/state') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ...liveState, version: APP_VERSION, username: `@${liveUsername}`, connection: liveConnectionState, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady })); return; }
     if (requestUrl.pathname === '/api/mara/layout' || requestUrl.pathname === '/api/lirien/layout') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(overlayLayout)); return; }
-    if (requestUrl.pathname === '/api/mara/health' || requestUrl.pathname === '/api/lirien/health') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ok: !overlayError, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady, port: OVERLAY_PORT })); return; }
+    if (requestUrl.pathname === '/api/mara/health' || requestUrl.pathname === '/api/lirien/health') { const assets = assetStatus(); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ok: !overlayError && assets.index && assets.hologram && assets.cards, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady, port: OVERLAY_PORT, assets })); return; }
     if (requestUrl.pathname === '/api/mara/test-event' || requestUrl.pathname === '/api/lirien/test-event') { const kind = requestUrl.searchParams.get('kind') || 'chat'; const result = simulateEvent(kind); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(result)); return; }
     let relativePath = decodeURIComponent(requestUrl.pathname);
     if (relativePath === '/' || relativePath === '/mara-overlay' || relativePath === '/mara-overlay/' || relativePath === '/mara-overlay/index.html' || relativePath === '/lirien-overlay' || relativePath === '/lirien-overlay/' || relativePath === '/lirien-overlay/index.html') relativePath = '/index.html';

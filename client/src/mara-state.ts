@@ -36,7 +36,7 @@ export const initialMaraOverlayState: MaraOverlayState = {
   activeGift: "",
   cards: 0,
   readingTitle: "ESPERANDO LECTURA",
-  readingText: "Las preguntas generales pueden participar gratuitamente. Las cartas se activan mediante las dinámicas del LIVE, los taps o los regalos disponibles.",
+  readingText: "Las preguntas generales pueden participar gratuitamente. Los seguidores y taps no generan cartas; las lecturas se activan mediante los regalos configurados.",
   animation: "ambient",
   timestamp: Date.now(),
 };

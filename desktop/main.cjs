@@ -3,6 +3,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
 const { TikTokLiveConnection, WebcastEvent, ControlEvent } = require('tiktok-live-connector');
+const { normalizeEvent } = require('./event-normalizer.cjs');
 const APP_VERSION = '1.0.4';
 
 let win;
@@ -82,29 +83,27 @@ function updateState(type, data = {}) {
 function isWindowAlive(target = win) {
   return Boolean(target && !target.isDestroyed() && target.webContents && !target.webContents.isDestroyed());
 }
-function emit(type, data = {}) {
-  updateState(type, data);
-  if (isWindowAlive()) win.webContents.send('mara:event', { type, data, username: liveUsername, timestamp: Date.now() });
+function emitNormalized(event) {
+  updateState(event.type, event);
+  if (isWindowAlive()) win.webContents.send('mara:event', { type: event.type, data: event, username: liveUsername, timestamp: event.timestamp });
 }
-function normalizeUser(data) { return String(data?.user?.uniqueId || data?.user?.nickname || data?.uniqueId || data?.username || '@usuario').replace(/^@?/, '@'); }
-function normalizeGift(data) {
-  const details = data?.giftDetails || {};
-  return { user: normalizeUser(data), giftId: data?.giftId || details?.giftId || data?.gift?.id, gift: details?.giftName || data?.giftName || data?.gift?.name || 'regalo', repeatEnd: data?.repeatEnd !== false, repeatCount: Number(data?.repeatCount || 1), diamondCount: Number(details?.diamondCount || details?.diamondCost || 0) };
+function emit(type, data = {}, options = {}) {
+  emitNormalized(normalizeEvent(type, data, options));
 }
 function emitGift(data) {
-  const gift = normalizeGift(data);
+  const gift = normalizeEvent('gift', data, { source: 'tiktok' });
   const bufferKey = `${gift.user}:${gift.giftId || gift.gift}`;
   const totalCount = (giftRepeatBuffer.get(bufferKey) || 0) + gift.repeatCount;
   if (!gift.repeatEnd) { giftRepeatBuffer.set(bufferKey, totalCount); return; }
   giftRepeatBuffer.delete(bufferKey);
-  emit('gift', { ...gift, repeatCount: totalCount, count: totalCount });
+  emitNormalized({ ...gift, repeatCount: totalCount, count: totalCount, timestamp: Date.now(), eventId: `gift:${gift.user}:${gift.giftId || gift.gift}:${Date.now()}` });
 }
 function simulateEvent(kind) {
   const testUsers = { chat: '@sofi.yang', follow: '@nuevo.seguidor', taps: '@usuario.activo', rosita: '@carlosm', quiereMe: '@sofi.yang', corazonCoreano: '@luisortiz', rosquilla: '@mariana', corazonManos: '@valentina' };
   const gift = kind === 'rosita' ? 'Rosita' : kind === 'quiereMe' ? 'Quiéreme' : kind === 'rosquilla' ? 'Rosquilla' : kind === 'corazonCoreano' ? 'Corazón coreano' : kind === 'corazonManos' ? 'Corazón con las manos' : undefined;
   const giftId = gift ? kind : undefined;
   const eventType = gift ? 'gift' : kind === 'taps' ? 'like' : kind === 'quiereMe' ? 'member' : kind;
-  emit(eventType, { user: testUsers[kind] || '@prueba.lirien', comment: '¿Cómo va mi empresa?', gift, giftId, count: 1000, repeatCount: 1, repeatEnd: true });
+  emit(eventType, { username: testUsers[kind] || '@prueba.lirien', comment: '¿Cómo va mi empresa?', gift, giftId, count: 1000, repeatCount: 1, repeatEnd: true }, { source: 'simulation' });
   return { ok: true, kind, timestamp: Date.now() };
 }
 
@@ -149,12 +148,12 @@ async function connectLive(username) {
   disconnectLive(); liveUsername = normalized; liveConnectionState = 'searching'; liveState.username = `@${normalized}`; liveState.connection = 'searching'; emit('connectionSearching', { username: normalized });
   liveConnection = new TikTokLiveConnection(normalized, { enableExtendedGiftInfo: true });
   liveConnection.on(ControlEvent.ERROR, (error) => { tiktokConnected = false; liveConnectionState = 'error'; liveState.connection = 'error'; emit('connectionError', { message: error?.message || 'Error del conector LIVE', reason: 'error' }); });
-  liveConnection.on(WebcastEvent.CHAT, (data) => emit('chat', { user: normalizeUser(data), comment: data?.comment || '' }));
+  liveConnection.on(WebcastEvent.CHAT, (data) => emit('chat', { ...data, comment: data?.comment || '' }, { source: 'tiktok' }));
   liveConnection.on(WebcastEvent.GIFT, emitGift);
-  liveConnection.on(WebcastEvent.FOLLOW, (data) => emit('follow', { user: normalizeUser(data) }));
-  liveConnection.on(WebcastEvent.LIKE, (data) => emit('like', { user: normalizeUser(data), count: Number(data?.likeCount || data?.totalLikeCount || 1) }));
-  liveConnection.on(WebcastEvent.SHARE, (data) => emit('share', { user: normalizeUser(data) }));
-  liveConnection.on(WebcastEvent.MEMBER, (data) => emit('member', { user: normalizeUser(data) }));
+  liveConnection.on(WebcastEvent.FOLLOW, (data) => emit('follow', data, { source: 'tiktok' }));
+  liveConnection.on(WebcastEvent.LIKE, (data) => emit('like', data, { source: 'tiktok' }));
+  liveConnection.on(WebcastEvent.SHARE, (data) => emit('share', data, { source: 'tiktok' }));
+  liveConnection.on(WebcastEvent.MEMBER, (data) => emit('member', data, { source: 'tiktok' }));
   liveConnection.on(WebcastEvent.ROOM_USER, (data) => emit('viewers', { count: data?.viewerCount || 0 }));
   liveConnection.on(WebcastEvent.STREAM_END, () => { tiktokConnected = false; liveConnectionState = 'ended'; emit('streamEnd', {}); });
   try {

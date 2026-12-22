@@ -135,6 +135,10 @@ Esta puerta no genera builds ni ejecuta Actions y no se considera aceptación ex
 
 La Fase 7 queda preparada con un runbook de ejecución ordenada para Windows, OAuth oficial, servidor local, catálogo real por `giftId`, reglas de regalos, overlay 1080×1920, TTS, Browser Source y reconexión. El documento [docs/lirien-phase-7-external-acceptance.md](docs/lirien-phase-7-external-acceptance.md) separa evidencia real de simulaciones y permanece en estado **PENDIENTE DE EJECUCIÓN EXTERNA** hasta contar con autorización explícita para el build y una prueba con LIVE real.
 
+## Fase 8 — Puerta final de liberación
+
+La Fase 8 documenta el control de release: commit exacto, repetición de pruebas, hash del artefacto, instalación en Windows, actualización, arranque, overlay, OAuth, LIVE, regalos, TTS y recuperación. El checklist está en [docs/lirien-phase-8-release-gate.md](docs/lirien-phase-8-release-gate.md). La generación de `LIRIEN-Setup-1.0.4.exe`, `pnpm desktop:build` y cualquier workflow de GitHub Actions requieren autorización explícita y todavía no se han ejecutado.
+
 ## Qué falta para cerrar la hoja de ruta
 
 ### Paso 5 — LiveConnector en operación real

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from "react";
-import { Heart, Radio, Sparkles, Users } from "lucide-react";
-import { connectionLabel, initialMaraOverlayState, type MaraOverlayState } from "../mara-state";
+import { Heart, Sparkles, Users } from "lucide-react";
+import { initialMaraOverlayState, type MaraOverlayState } from "../mara-state";
 import { oracleGiftRules, oracleIdentity } from "../oracle/OracleIdentity";
 import { publicAsset } from "../asset-url";
 import { readOverlayLayout, type OverlayLayout, type OverlayLayoutKey } from "../overlay-layout";
@@ -90,7 +90,6 @@ export default function Overlay({ preview = false, stateOverride, layout: layout
   const state = stateOverride || remoteState;
   const savedLayout = useOverlayLayout(preview);
   const layout = layoutOverride || savedLayout;
-  const connected = state.connection === "connected";
   const card = useMemo(() => cardForState(state), [state.activeGift, state.readingTitle, state.timestamp]);
   const select = (event: MouseEvent, key: OverlayLayoutKey) => { if (!onSelectElement) return; event.stopPropagation(); onSelectElement(key); };
   return (
@@ -98,11 +97,10 @@ export default function Overlay({ preview = false, stateOverride, layout: layout
       <div className="overlay-noise" /><div className="overlay-scanline" />
       <header className={`overlay-brand ${selectedElement === "brand" ? "editor-selected" : ""}`} data-editor-key="brand" style={layoutStyle(layout.brand)} onClick={(event) => select(event, "brand")}>
         <img src={publicAsset("assets/branding/agew-mark-logo-reference.png")} alt="AGEW MARK" />
-        <div><span>{oracleIdentity.publicName} : {oracleIdentity.descriptor}</span><small>de {oracleIdentity.sourceCompany} · {oracleIdentity.publicName} EN VIVO · TikTok LIVE · {state.username}</small></div>
-        <div className={`overlay-live-state ${connected ? "is-connected" : ""}`}><Radio size={14} /> {connectionLabel(state.connection)}</div>
+        <div><span>{oracleIdentity.publicName} : {oracleIdentity.descriptor}</span><small>de {oracleIdentity.sourceCompany} · {oracleIdentity.publicName} EN VIVO · {state.username} · {state.followerCount || "—"} seguidores</small></div>
       </header>
       <section className={`overlay-hero ${selectedElement === "hero" ? "editor-selected" : ""}`} data-editor-key="hero" style={layoutStyle(layout.hero)} onClick={(event) => select(event, "hero")}>
-        <div className="overlay-aura" /><div className="overlay-orbit orbit-a" /><div className="overlay-orbit orbit-b" /><div className="overlay-chip"><Sparkles size={13} /> HOLOGRAMA ACTIVO</div>
+        <div className="overlay-aura" /><div className="overlay-orbit orbit-a" /><div className="overlay-orbit orbit-b" />
         <div className="mara-hologram" aria-label={oracleIdentity.hologramAlt}><div className="mara-hologram-particles" /><div className="mara-hologram-scan" /><img className="overlay-mara" src={publicAsset("assets/lirien-hologram-approved.png")} alt={oracleIdentity.hologramAlt} /><div className="mara-hologram-core" /></div>
         <div className="overlay-user"><span>{state.username}</span><small>{state.viewerCount || "—"} espectadores</small></div>
       </section>

@@ -18,6 +18,8 @@ let liveConnectionState = 'waiting';
 let eventStreamReady = false;
 const giftRepeatBuffer = new Map();
 const OVERLAY_PORT = 8790;
+const connectionModes = new Set(['server', 'browser', 'socket', 'fallback']);
+let connectionMode = 'fallback';
 const defaultGiftConfig = {
   follow: { action: 'preguntas simples ilimitadas', cards: 0, queueMove: 0, animation: 'violet', response: true },
   taps1000: { action: 'seleccionar persona activa', cards: 0, queueMove: 0, animation: 'scan', response: false },
@@ -48,11 +50,11 @@ function saveOverlayLayout(next) { overlayLayout = Object.fromEntries(Object.ent
 
 const liveState = {
   version: '1.0.4', connection: 'waiting', username: '@mragew.games', roomId: undefined,
-  viewerCount: 0, chat: [], queue: ['@carlosm', '@sofi.yang', '@luisortiz', '@mariana', '@diegom', '@valentina'],
+  viewerCount: 0, followerCount: 0, chat: [], queue: ['@carlosm', '@sofi.yang', '@luisortiz', '@mariana', '@diegom', '@valentina'],
   ticker: 'LIRIEN está lista para recibir el próximo evento del LIVE', fanTicker: 'FAN CLUB · Esperando nuevos miembros',
   activeEvent: 'idle', activeUser: '@usuario', activeGift: '', cards: 0, readingTitle: 'ESPERANDO LECTURA',
   readingText: 'Las preguntas generales pueden participar gratuitamente. Los seguidores y taps no generan cartas; las lecturas se activan mediante los regalos configurados.',
-  animation: 'ambient', timestamp: Date.now(),
+  animation: 'ambient', activity: [], timestamp: Date.now(),
 };
 
 function rendererRoot() { return path.join(__dirname, '..', 'dist', 'public'); }
@@ -72,12 +74,12 @@ function mimeType(filePath) {
 function updateState(type, data = {}) {
   const user = data.user || data.username || liveState.activeUser || '@usuario';
   const eventMap = {
-    chat: { activeEvent: 'NUEVA CONSULTA', activeUser: user, ticker: `NUEVA CONSULTA · ${user} · ${data.comment || 'mensaje recibido'}`, cards: 0, readingTitle: 'CONSEJO BREVE', animation: 'scan' },
+    chat: { activeEvent: 'NUEVA CONSULTA', activeUser: user, ticker: `NUEVA CONSULTA · ${user} · ${data.comment || 'mensaje recibido'}`, cards: 0, activeGift: '', readingTitle: 'CONSEJO BREVE', animation: 'scan' },
     follow: { activeEvent: 'NUEVO SEGUIDOR', activeUser: user, ticker: `NUEVO SEGUIDOR · ${user}`, cards: 0, readingTitle: 'CONSEJO BREVE', animation: 'violet' },
-    like: { activeEvent: 'TAPS DEL LIVE', activeUser: user, ticker: `TAPS · ${user} · ${data.count || 1}`, cards: 0, animation: 'scan' },
+    like: { activeEvent: 'TAPS DEL LIVE', activeUser: user, ticker: `TAPS · ${user} · ${data.count || 1}`, cards: 0, activeGift: '', readingTitle: 'ACTIVIDAD DEL LIVE', animation: 'scan' },
     gift: { activeEvent: String(data.gift || 'REGALO').toUpperCase(), activeUser: user, activeGift: data.gift || 'regalo', ticker: `${String(data.gift || 'REGALO').toUpperCase()} · ${user}${data.count > 1 ? ` · x${data.count}` : ''}`, cards: data.cards ?? 1, readingTitle: data.cards > 2 ? 'LECTURA COMPLETA' : data.cards > 1 ? 'DOS CARTAS' : 'UNA CARTA', animation: data.animation || 'rose' },
-    member: { activeEvent: 'NUEVO MIEMBRO FAN CLUB', activeUser: user, fanTicker: `NUEVO MIEMBRO FAN CLUB · ${user}`, ticker: `QUIÉREME · ${user} · Fan Club`, cards: 2, readingTitle: 'DOS CARTAS', animation: 'heart' },
-    share: { activeEvent: 'NUEVO SHARE', activeUser: user, ticker: `NUEVO SHARE · ${user}`, animation: 'violet' },
+    member: { activeEvent: 'NUEVO MIEMBRO FAN CLUB', activeUser: user, fanTicker: `NUEVO MIEMBRO FAN CLUB · ${user}`, ticker: `QUIÉREME · ${user} · Fan Club`, cards: 0, activeGift: '', readingTitle: 'FAN CLUB', animation: 'heart' },
+    share: { activeEvent: 'NUEVO SHARE', activeUser: user, ticker: `NUEVO SHARE · ${user}`, cards: 0, activeGift: '', readingTitle: 'ACTIVIDAD DEL LIVE', animation: 'violet' },
   };
   if (eventMap[type]) Object.assign(liveState, eventMap[type]);
   if (type === 'gift') {
@@ -85,10 +87,11 @@ function updateState(type, data = {}) {
     const match = Object.entries(giftConfig).find(([name]) => key.includes(name.toLowerCase().replace(/[^a-z0-9]+/g, '')))?.[1];
     if (match) Object.assign(liveState, { cards: match.cards, animation: match.animation, readingTitle: match.cards > 2 ? 'LECTURA COMPLETA' : match.cards > 1 ? 'DOS CARTAS' : match.cards ? 'UNA CARTA' : 'CONSEJO BREVE' });
   }
-  if (type === 'viewers') liveState.viewerCount = Number(data.count || 0);
+  if (type === 'viewers') { liveState.viewerCount = Number(data.count || 0); if (data.followerCount != null) liveState.followerCount = Number(data.followerCount || 0); }
   if (type === 'chat' && data.comment) liveState.chat = [{ user, comment: data.comment }, ...liveState.chat].slice(0, 6);
   if (['follow', 'gift', 'member'].includes(type) && user !== '@usuario') liveState.queue = [user, ...liveState.queue.filter((item) => item !== user)].slice(0, 6);
   if (type === 'streamEnd') { liveState.connection = 'ended'; liveState.ticker = `LIVE FINALIZADO · ${liveUsername}`; liveState.animation = 'ambient'; }
+  liveState.activity = [{ type, user, gift: data.gift || '', action: type === 'gift' ? (giftConfig[data.giftId] || giftConfig[data.gift] ? 'Regla configurada' : 'Evento recibido') : type === 'follow' ? 'Seguidor · sin cartas' : type === 'like' ? 'Taps · sin cartas' : type === 'member' ? 'Fan Club · sin cartas' : 'Evento recibido', cards: liveState.cards, state: type === 'gift' ? 'Procesando lectura' : 'Registrado', timestamp: Date.now() }, ...liveState.activity].slice(0, 12);
   liveState.timestamp = Date.now();
 }
 function isWindowAlive(target = win) {
@@ -140,6 +143,7 @@ function startOverlayServer() {
   if (overlayServer) { try { overlayServer.close(); } catch {} overlayServer = undefined; }
   overlayStartPromise = new Promise((resolve) => {
     overlayServer = http.createServer((request, response) => {
+    response.setHeader('X-LIRIEN-Version', APP_VERSION);
     const requestUrl = new URL(request.url || '/', `http://127.0.0.1:${OVERLAY_PORT}`);
     if (requestUrl.pathname === '/api/mara/state' || requestUrl.pathname === '/api/lirien/state') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ...liveState, version: APP_VERSION, username: `@${liveUsername}`, connection: liveConnectionState, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady })); return; }
     if (requestUrl.pathname === '/api/mara/layout' || requestUrl.pathname === '/api/lirien/layout') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(overlayLayout)); return; }
@@ -157,7 +161,8 @@ function startOverlayServer() {
     if (isWindowAlive()) win.webContents.send('mara:event', { type: 'overlayReady', data: { port: OVERLAY_PORT }, timestamp: Date.now() });
   });
   overlayServer.on('error', (error) => { overlayListening = false; overlayError = error.code === 'EADDRINUSE' ? `El puerto ${OVERLAY_PORT} está ocupado. Cierra otra instancia de LIRIEN y pulsa Reiniciar overlay.` : (error.message || 'No se pudo iniciar el servidor overlay.'); overlayStartPromise = undefined; resolve(false); emitUi('overlayError', { message: overlayError }); });
-  try { overlayServer.listen(OVERLAY_PORT, '127.0.0.1'); } catch (error) { overlayError = error.message || 'No se pudo iniciar el servidor overlay.'; overlayStartPromise = undefined; resolve(false); emitUi('overlayError', { message: overlayError }); }
+  overlayServer.on('clientError', (error, socket) => { try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch {} });
+  try { overlayServer.listen({ port: OVERLAY_PORT, host: '127.0.0.1', exclusive: true }); } catch (error) { overlayError = error.message || 'No se pudo iniciar el servidor overlay.'; overlayStartPromise = undefined; resolve(false); emitUi('overlayError', { message: overlayError }); }
   });
   return overlayStartPromise;
 }
@@ -170,6 +175,12 @@ function isOfflineError(error) { return /not online|offline|couldn't find|no liv
 async function connectLive(username) {
   const normalized = String(username || '').trim().replace(/^@/, '');
   if (!normalized) throw new Error('Escribe un usuario de TikTok LIVE.');
+  if (connectionMode !== 'fallback') {
+    const modeLabel = connectionMode === 'server' ? 'Server' : connectionMode === 'browser' ? 'Browser' : 'Socket';
+    const message = `Modo ${modeLabel} seleccionado. Configura primero el relay/proveedor de eventos de LIRIEN; no se solicitarán contraseñas ni cookies.`;
+    liveConnectionState = 'error'; liveState.connection = 'error'; emitUi('connectionError', { message, reason: 'transport-not-configured', connectionMode });
+    return { connected: false, error: message, connectionMode };
+  }
   disconnectLive(); liveUsername = normalized; liveConnectionState = 'searching'; liveState.username = `@${normalized}`; liveState.connection = 'searching'; emitUi('connectionSearching', { username: normalized });
   liveConnection = new TikTokLiveConnection(normalized, { enableExtendedGiftInfo: true });
   liveConnection.on(ControlEvent.ERROR, (error) => { tiktokConnected = false; liveConnectionState = 'error'; liveState.connection = 'error'; emitUi('connectionError', { message: error?.message || 'Error del conector LIVE', reason: 'error' }); });
@@ -179,7 +190,7 @@ async function connectLive(username) {
   liveConnection.on(WebcastEvent.LIKE, (data) => emit('like', data, { source: 'tiktok' }));
   liveConnection.on(WebcastEvent.SHARE, (data) => emit('share', data, { source: 'tiktok' }));
   liveConnection.on(WebcastEvent.MEMBER, (data) => emit('member', data, { source: 'tiktok' }));
-  liveConnection.on(WebcastEvent.ROOM_USER, (data) => emit('viewers', { count: data?.viewerCount || 0 }));
+  liveConnection.on(WebcastEvent.ROOM_USER, (data) => emit('viewers', { count: data?.viewerCount || 0, followerCount: data?.followerCount }));
   liveConnection.on(WebcastEvent.STREAM_END, () => { tiktokConnected = false; liveConnectionState = 'ended'; emit('streamEnd', {}); });
   try {
     const state = await liveConnection.connect();
@@ -208,11 +219,12 @@ else {
     win.focus();
   });
   app.whenReady().then(async () => { loadGiftConfig(); loadOverlayLayout(); eventStreamReady = true; createWindow(); await startOverlayServer(); });
-  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: 'Motor local preparado', overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, liveUsername: `@${liveUsername}` }));
+  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: 'Motor local preparado', overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0 }));
   ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT }; });
   ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT }; });
   ipcMain.handle('mara:connect-live', async (_event, username) => { try { return await connectLive(username); } catch (error) { const message = error?.message || 'No se pudo conectar al LIVE.'; emitUi('connectionError', { message, reason: isOfflineError(error) ? 'offline' : 'error' }); return { connected: false, error: message }; } });
   ipcMain.handle('mara:disconnect-live', () => { disconnectLive(); return { connected: false }; });
+  ipcMain.handle('mara:set-connection-mode', (_event, mode) => { connectionMode = connectionModes.has(String(mode)) ? String(mode) : 'fallback'; return { ok: true, connectionMode }; });
   ipcMain.handle('mara:get-gift-config', () => giftConfig);
   ipcMain.handle('mara:set-gift-config', (_event, config) => { giftConfig = { ...defaultGiftConfig, ...(config || {}) }; saveGiftConfig(); return { ok: true }; });
   ipcMain.handle('mara:get-overlay-layout', () => overlayLayout);

@@ -8,6 +8,7 @@ export type MaraOverlayState = {
   username: string;
   roomId?: string;
   viewerCount: number;
+  followerCount?: number;
   chat: Array<{ user: string; comment: string }>;
   queue: string[];
   ticker: string;
@@ -20,6 +21,7 @@ export type MaraOverlayState = {
   readingText: string;
   animation: string;
   timestamp: number;
+  activity?: Array<{ type: string; user: string; gift?: string; action?: string; cards?: number; state?: string; timestamp: number }>;
 };
 
 export const initialMaraOverlayState: MaraOverlayState = {
@@ -27,6 +29,7 @@ export const initialMaraOverlayState: MaraOverlayState = {
   connection: "waiting",
   username: "@mragew.games",
   viewerCount: 0,
+  followerCount: 0,
   chat: [],
   queue: ["@carlosm", "@sofi.yang", "@luisortiz", "@mariana", "@diegom", "@valentina"],
   ticker: `${oracleIdentity.publicName} está lista para recibir el próximo evento del LIVE`,
@@ -39,6 +42,7 @@ export const initialMaraOverlayState: MaraOverlayState = {
   readingText: "Las preguntas generales pueden participar gratuitamente. Los seguidores y taps no generan cartas; las lecturas se activan mediante los regalos configurados.",
   animation: "ambient",
   timestamp: Date.now(),
+  activity: [],
 };
 
 export function connectionLabel(connection: MaraConnectionState) {

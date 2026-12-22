@@ -2,9 +2,9 @@ const { app, BrowserWindow, ipcMain, shell, safeStorage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
-const { TikTokLiveConnection, WebcastEvent, ControlEvent } = require('tiktok-live-connector');
 const { normalizeEvent } = require('./event-normalizer.cjs');
 const { createTikTokAuth } = require('./tiktok-auth.cjs');
+const { LirienLiveConnector } = require('./live-connector.cjs');
 const APP_VERSION = '1.0.4';
 
 let win;
@@ -195,8 +195,8 @@ function startOverlayServer() {
 }
 function stopOverlayServer() { for (const client of overlayClients) { try { client.end(); } catch {} } overlayClients.clear(); if (!overlayServer) return; try { overlayServer.close(); } catch {} overlayListening = false; overlayStartPromise = undefined; overlayServer = undefined; }
 function disconnectLive() {
-  if (liveConnection) { try { liveConnection.disconnect(); } catch {} liveConnection.removeAllListeners(); liveConnection = undefined; }
-  tiktokConnected = false; liveConnectionState = 'disconnected'; sessionState = tiktokAuth?.status?.().connected ? 'authorized' : 'stopped'; liveState.connection = 'disconnected'; liveState.timestamp = Date.now(); emit('connection', { connected: false, username: liveUsername }, { source: 'system' });
+  if (liveConnection) { liveConnection.disconnect().catch(() => {}); liveConnection.removeAllListeners(); liveConnection = undefined; }
+  tiktokConnected = false; liveConnectionState = 'disconnected'; sessionState = tiktokAuth?.status?.().connected ? 'authorized' : 'stopped'; liveState.connection = 'disconnected'; liveState.timestamp = Date.now(); emit('connection', { connected: false, username: liveUsername, reason: 'user' }, { source: 'system' });
 }
 function isOfflineError(error) { return /not online|offline|couldn't find|no live/i.test(String(error?.message || error || '')); }
 async function connectLive(username) {
@@ -206,25 +206,28 @@ async function connectLive(username) {
   if (!connectionModes.has(connectionMode)) connectionMode = 'server';
   await startOverlayServer();
   sessionState = 'starting'; disconnectLive(); liveUsername = normalized; liveConnectionState = 'searching'; liveState.username = `@${normalized}`; liveState.connection = 'searching'; emitUi('sessionState', { state: sessionState, preset: SESSION_PRESET, overlayRunning: overlayListening }); emitUi('connectionSearching', { username: normalized });
-  liveConnection = new TikTokLiveConnection(normalized, { enableExtendedGiftInfo: true });
-  liveConnection.on(ControlEvent.ERROR, (error) => { tiktokConnected = false; liveConnectionState = 'error'; liveState.connection = 'error'; emitUi('connectionError', { message: error?.message || 'Error del conector LIVE', reason: 'error' }); });
-  liveConnection.on(WebcastEvent.CHAT, (data) => emit('chat', { ...data, comment: data?.comment || '' }, { source: 'tiktok' }));
-  liveConnection.on(WebcastEvent.GIFT, emitGift);
-  liveConnection.on(WebcastEvent.FOLLOW, (data) => emit('follow', data, { source: 'tiktok' }));
-  liveConnection.on(WebcastEvent.LIKE, (data) => emit('like', data, { source: 'tiktok' }));
-  liveConnection.on(WebcastEvent.SHARE, (data) => emit('share', data, { source: 'tiktok' }));
-  liveConnection.on(WebcastEvent.MEMBER, (data) => emit('member', data, { source: 'tiktok' }));
-  liveConnection.on(WebcastEvent.ROOM_USER, (data) => emit('viewers', { count: data?.viewerCount || 0, followerCount: data?.followerCount }));
-  liveConnection.on(WebcastEvent.STREAM_END, () => { tiktokConnected = false; liveConnectionState = 'ended'; emit('streamEnd', {}); });
+  liveConnection = new LirienLiveConnector({ maxReconnectAttempts: 8, reconnectDelayMs: 2500 });
+  liveConnection.on('connecting', (data) => emitUi('connectionSearching', data));
+  liveConnection.on('reconnect', (data) => { liveConnectionState = 'searching'; emitUi('reconnect', data); });
+  liveConnection.on('reconnectAttempt', (data) => emitUi('reconnectAttempt', data));
+  liveConnection.on('chat', (data) => emit('chat', data, { source: 'tiktok' }));
+  liveConnection.on('gift', emitGift);
+  liveConnection.on('follow', (data) => emit('follow', data, { source: 'tiktok' }));
+  liveConnection.on('like', (data) => emit('like', data, { source: 'tiktok' }));
+  liveConnection.on('share', (data) => emit('share', data, { source: 'tiktok' }));
+  liveConnection.on('member', (data) => emit('member', data, { source: 'tiktok' }));
+  liveConnection.on('viewers', (data) => emit('viewers', data, { source: 'tiktok' }));
+  liveConnection.on('streamEnd', () => { tiktokConnected = false; liveConnectionState = 'ended'; sessionState = 'stopped'; emit('streamEnd', {}); emitUi('sessionState', { state: sessionState, preset: SESSION_PRESET, overlayRunning: overlayListening }); });
+  liveConnection.on('error', (data) => { tiktokConnected = false; liveConnectionState = 'error'; sessionState = 'error'; liveState.connection = 'error'; emit('error', data, { source: 'tiktok' }); emitUi('connectionError', { message: data?.message || 'Error del conector LIVE', reason: 'error' }); });
   try {
-    const state = await liveConnection.connect();
+    const state = await liveConnection.connect(normalized);
     tiktokConnected = true; liveConnectionState = 'connected'; sessionState = 'live'; liveState.connection = 'connected'; liveState.roomId = state.roomId; emitUi('sessionState', { state: sessionState, preset: SESSION_PRESET, overlayRunning: overlayListening, roomId: state.roomId }); emitUi('connection', { connected: true, roomId: state.roomId, username: normalized });
     return { connected: true, username: normalized, roomId: state.roomId };
   } catch (error) {
     tiktokConnected = false; liveConnectionState = isOfflineError(error) ? 'offline' : 'error'; sessionState = 'error'; liveState.connection = liveConnectionState; liveState.timestamp = Date.now(); emitUi('sessionState', { state: sessionState, preset: SESSION_PRESET, overlayRunning: overlayListening });
     const message = isOfflineError(error) ? `No se encontró un LIVE activo para @${normalized}. Verifica que la cuenta esté transmitiendo.` : (error?.message || 'No se pudo conectar al LIVE de LIRIEN.');
     emitUi('connectionError', { message, reason: isOfflineError(error) ? 'offline' : 'error' });
-    if (liveConnection) { try { liveConnection.removeAllListeners(); } catch {} liveConnection = undefined; }
+    if (liveConnection) { try { liveConnection.disconnect(); } catch {} try { liveConnection.removeAllListeners(); } catch {} liveConnection = undefined; }
     return { connected: false, error: message };
   }
 }
@@ -260,9 +263,8 @@ else {
     const normalized = String(username || liveUsername || '').trim().replace(/^@/, '');
     if (!normalized) return { ok: false, error: 'Indica un usuario LIVE.' };
     try {
-      const probe = new TikTokLiveConnection(normalized, { enableExtendedGiftInfo: true });
-      const gifts = await probe.fetchAvailableGifts();
-      try { probe.disconnect(); } catch {}
+      const probe = new LirienLiveConnector({ maxReconnectAttempts: 0 });
+      const gifts = await probe.fetchAvailableGifts(normalized);
       return { ok: true, gifts: (gifts || []).map((gift) => ({ id: String(gift.id || gift.giftId || ''), name: gift.name || gift.giftName || 'Regalo TikTok', icon: gift.icon?.urlList?.[0] || gift.icon || '', diamondCount: Number(gift.diamondCount || gift.diamondCost || 0) })) };
     } catch (error) { return { ok: false, error: error?.message || 'TikTok no devolvió el catálogo de regalos.' }; }
   });

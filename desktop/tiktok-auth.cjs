@@ -61,9 +61,12 @@ function createTikTokAuth({ app, shell, safeStorage, emit }) {
   }
 
   function status() {
+    const configured = Boolean(config().clientKey && config().clientSecret);
     return {
-      configured: Boolean(config().clientKey && config().clientSecret),
+      configured,
       connected: Boolean(tokens?.accessToken),
+      pending: Boolean(pending),
+      state: pending ? 'awaitingAuthorization' : tokens?.accessToken ? 'authorized' : configured ? 'ready' : 'unconfigured',
       username: cleanUsername(tokens?.displayName),
       openId: tokens?.openId || '',
       scope: tokens?.scope || '',
@@ -163,14 +166,20 @@ function createTikTokAuth({ app, shell, safeStorage, emit }) {
         closeCallbackServer();
         response.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
         response.end(`<!doctype html><meta charset="utf-8"><title>LIRIEN</title><body style="font-family:system-ui;background:#100b1d;color:#f7efff;display:grid;place-items:center;height:100vh"><main><h1>No se completó la autorización</h1><p>${String(callbackError.message || callbackError).replace(/[<>&]/g, '')}</p></main></body>`);
-        emit?.('tiktokAuthError', { message: callbackError.message || 'Autorización no completada.' });
+        emit?.('tiktokAuthError', { message: callbackError.message || 'Autorización no completada.', auth: status() });
       }
     });
     await new Promise((resolve, reject) => { callbackServer.once('listening', resolve); callbackServer.once('error', reject); callbackServer.listen({ host: '127.0.0.1', port: CALLBACK_PORT, exclusive: true }); });
     const authorize = new URL(AUTHORIZE_URL);
     authorize.search = new URLSearchParams({ client_key: current.clientKey, scope: current.scope, response_type: 'code', redirect_uri: current.redirectUri, state: pending.state, code_challenge: pkce.challenge, code_challenge_method: 'S256' }).toString();
-    await shell.openExternal(authorize.toString());
-    emit?.('tiktokAuthPending', { callbackUrl: current.redirectUri });
+    try {
+      await shell.openExternal(authorize.toString());
+    } catch (error) {
+      pending = undefined;
+      closeCallbackServer();
+      throw new Error(error?.message || 'No se pudo abrir la ventana de autorización de TikTok.');
+    }
+    emit?.('tiktokAuthPending', { callbackUrl: current.redirectUri, auth: status() });
     return { ok: true, pending: true, auth: status(), authorizeUrl: authorize.toString() };
   }
 

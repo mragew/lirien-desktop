@@ -4,6 +4,7 @@ copyright: Copyright © 2026 AGEW INDUSTRIES S.A.S. · AGEW MARK
 files:
   - dist/**
   - desktop/**
+  - client/src/data/mara-cards.json
   - build/**
   - package.json
 asar: true

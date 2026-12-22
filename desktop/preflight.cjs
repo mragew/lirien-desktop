@@ -17,8 +17,10 @@ function checkSourceIntegrity(root = path.resolve(__dirname, '..')) {
   const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const cards = JSON.parse(fs.readFileSync(path.join(root, 'client', 'src', 'data', 'mara-cards.json'), 'utf8'));
   const publicRoot = path.join(root, 'client', 'public');
+  const builderConfig = fs.readFileSync(path.join(root, 'electron-builder.yml'), 'utf8');
   if (packageJson.version !== '1.0.4') errors.push(`Versión inesperada: ${packageJson.version}`);
   if (packageJson.name !== 'lirien-desktop') errors.push(`Nombre de paquete inesperado: ${packageJson.name}`);
+  if (!builderConfig.includes('client/src/data/mara-cards.json')) errors.push('electron-builder.yml no incluye el catálogo de cartas dentro de app.asar');
   if (cards.length !== 20) errors.push(`Se esperaban 20 cartas y hay ${cards.length}`);
   const ids = new Set();
   for (const card of cards) {

@@ -5,6 +5,9 @@ const http = require('node:http');
 const { normalizeEvent } = require('./event-normalizer.cjs');
 const { createTikTokAuth } = require('./tiktok-auth.cjs');
 const { LirienLiveConnector } = require('./live-connector.cjs');
+const { createExperienceEngine } = require('./lirien-experience.cjs');
+const tts = require('./tts.cjs');
+const oracleCards = require('../client/src/data/mara-cards.json');
 const APP_VERSION = '1.0.4';
 
 let win;
@@ -22,6 +25,7 @@ let sessionState = 'idle';
 const SESSION_PRESET = 'lirien-vertical-1080x1920';
 let presetState = 'ready';
 let serverState = 'stopped';
+let experienceEngine;
 let tiktokAuth;
 const giftRepeatBuffer = new Map();
 const giftCooldowns = new Map();
@@ -31,12 +35,11 @@ const GIFT_COOLDOWN_MS = 4000;
 const connectionModes = new Set(['server', 'fallback']);
 let connectionMode = 'server';
 const defaultGiftConfig = {
-  follow: { action: 'preguntas simples ilimitadas', cards: 0, queueMove: 0, animation: 'violet', response: true },
-  taps1000: { action: 'seleccionar persona activa', cards: 0, queueMove: 0, animation: 'scan', response: false },
-  rosita: { action: 'lectura', cards: 1, queueMove: 0, animation: 'rose', response: false },
-  quiereMe: { action: 'Fan Club · sin cartas', cards: 0, queueMove: 0, animation: 'heart', response: false },
-  corazonCoreano: { action: 'lectura', cards: 1, queueMove: 1, animation: 'rise', response: false },
-  rosquilla: { action: 'lectura', cards: 2, queueMove: 3, animation: 'gold', response: false },
+  follow: { action: 'Seguir · 1 pregunta + 1 carta', cards: 1, queueMove: 0, animation: 'violet', response: true, enabled: true },
+  taps2000: { action: '2.000 tap tap · persona al azar', cards: 1, queueMove: 0, animation: 'scan', response: true, enabled: true },
+  rosita: { action: 'Rosita · 1 pregunta + 1 carta · subir 1 posición', cards: 1, queueMove: 1, animation: 'rose', response: true, enabled: true },
+  quiereMe: { action: 'Quiéreme / Club de fans · 1 pregunta + 2 cartas', cards: 2, queueMove: 0, animation: 'heart', response: true, enabled: true },
+  rosquilla: { action: 'Rosquilla · 1 pregunta + 2 cartas · subir 2 posiciones', cards: 2, queueMove: 2, animation: 'gold', response: true, enabled: true },
   corazonManos: { action: 'lectura completa', cards: 3, queueMove: 0, animation: 'burst', response: true },
 };
 let giftConfig = { ...defaultGiftConfig };
@@ -63,7 +66,7 @@ const liveState = {
   viewerCount: 0, followerCount: 0, chat: [], queue: ['@carlosm', '@sofi.yang', '@luisortiz', '@mariana', '@diegom', '@valentina'],
   ticker: 'LIRIEN está lista para recibir el próximo evento del LIVE', fanTicker: 'FAN CLUB · Esperando nuevos miembros',
   activeEvent: 'idle', activeUser: '@usuario', activeGift: '', cards: 0, readingTitle: 'ESPERANDO LECTURA',
-  readingText: 'Las preguntas generales pueden participar gratuitamente. Los seguidores y taps no generan cartas; las lecturas se activan mediante los regalos configurados.',
+  readingText: 'LIRIEN está lista para recibir preguntas, seguidores, tap tap acumulados y regalos configurados.',
   animation: 'ambient', activity: [], timestamp: Date.now(),
 };
 
@@ -93,10 +96,10 @@ function updateState(type, data = {}) {
   const user = data.user || data.username || liveState.activeUser || '@usuario';
   const eventMap = {
     chat: { activeEvent: 'NUEVA CONSULTA', activeUser: user, ticker: `NUEVA CONSULTA · ${user} · ${data.comment || 'mensaje recibido'}`, cards: 0, activeGift: '', readingTitle: 'CONSEJO BREVE', animation: 'scan' },
-    follow: { activeEvent: 'NUEVO SEGUIDOR', activeUser: user, ticker: `NUEVO SEGUIDOR · ${user}`, cards: 0, readingTitle: 'CONSEJO BREVE', animation: 'violet' },
-    like: { activeEvent: 'TAPS DEL LIVE', activeUser: user, ticker: `TAPS · ${user} · ${data.count || 1}`, cards: 0, activeGift: '', readingTitle: 'ACTIVIDAD DEL LIVE', animation: 'scan' },
+    follow: { activeEvent: 'NUEVO SEGUIDOR', activeUser: user, ticker: `NUEVO SEGUIDOR · ${user} · 1 pregunta + 1 carta`, cards: 0, activeGift: 'Seguir', readingTitle: 'PREPARANDO UNA CARTA', animation: 'violet' },
+    like: { activeEvent: 'TAPS DEL LIVE', activeUser: user, ticker: `TAPS · ${user} · ${data.count || 1}`, cards: 0, activeGift: '', readingTitle: 'ACUMULANDO TAP TAPS', animation: 'scan' },
     gift: { activeEvent: String(data.gift || 'REGALO').toUpperCase(), activeUser: user, activeGift: data.gift || 'regalo', ticker: `${String(data.gift || 'REGALO').toUpperCase()} · ${user}${data.count > 1 ? ` · x${data.count}` : ''}`, cards: 0, readingTitle: 'EVENTO RECIBIDO', animation: data.animation || 'rose' },
-    member: { activeEvent: 'NUEVO MIEMBRO FAN CLUB', activeUser: user, fanTicker: `NUEVO MIEMBRO FAN CLUB · ${user}`, ticker: `QUIÉREME · ${user} · Fan Club`, cards: 0, activeGift: '', readingTitle: 'FAN CLUB', animation: 'heart' },
+    member: { activeEvent: 'NUEVO MIEMBRO FAN CLUB', activeUser: user, fanTicker: `NUEVO MIEMBRO FAN CLUB · ${user}`, ticker: `QUIÉREME · ${user} · 2 cartas`, cards: 0, activeGift: 'Quiéreme', readingTitle: 'PREPARANDO DOS CARTAS', animation: 'heart' },
     share: { activeEvent: 'NUEVO SHARE', activeUser: user, ticker: `NUEVO SHARE · ${user}`, cards: 0, activeGift: '', readingTitle: 'ACTIVIDAD DEL LIVE', animation: 'violet' },
   };
   if (eventMap[type]) Object.assign(liveState, eventMap[type]);
@@ -117,11 +120,44 @@ function isWindowAlive(target = win) {
 }
 function emitNormalized(event) {
   updateState(event.type, event);
+  const rule = event.type === 'gift' ? giftConfig[event.giftId] : undefined;
+  const experienceResult = experienceEngine?.handle(event, rule);
+  if (experienceResult?.kind === 'gift' && experienceResult.configured === false) {
+    liveState.ticker = `REGALO RECIBIDO · ${event.gift || 'Regalo TikTok'} · sin regla configurada`;
+    liveState.activity = [{ type: event.type, user: event.user, gift: event.gift || '', action: 'Evento recibido · sin cartas', cards: 0, state: 'Registrado', timestamp: Date.now() }, ...liveState.activity].slice(0, 12);
+  }
   const payload = { type: event.type, data: event, username: liveUsername, timestamp: event.timestamp };
   for (const client of overlayClients) {
     try { client.write(`event: ${event.type}\ndata: ${JSON.stringify(payload)}\n\n`); } catch { overlayClients.delete(client); }
   }
   if (isWindowAlive()) win.webContents.send('mara:event', payload);
+}
+function broadcastOverlayState(type, data = {}) {
+  const payload = { type, data: { ...data, state: { ...liveState } }, username: liveUsername, timestamp: Date.now() };
+  for (const client of overlayClients) { try { client.write(`event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`); } catch { overlayClients.delete(client); } }
+  if (isWindowAlive()) win.webContents.send('mara:event', payload);
+}
+function applyExperienceReading(reading) {
+  const response = reading.response || {};
+  liveState.activeEvent = String(reading.title || 'LECTURA LIRIEN').toUpperCase();
+  liveState.activeUser = reading.user || '@usuario';
+  liveState.activeGift = reading.gift || '';
+  liveState.cards = reading.cards?.length || 0;
+  liveState.readingTitle = response.title || 'LECTURA LIRIEN';
+  liveState.readingText = response.shortText || response.fullText || 'LIRIEN está preparando tu lectura.';
+  liveState.animation = reading.animation || 'violet';
+  liveState.ticker = `${liveState.activeEvent} · ${liveState.activeUser}${reading.gift ? ` · ${reading.gift}` : ''} · ${liveState.cards} carta${liveState.cards === 1 ? '' : 's'}`;
+  liveState.readingActive = true;
+  liveState.readingQueue = Number(reading.queueLength || 0);
+  liveState.activity = [{ type: reading.kind || 'reading', user: liveState.activeUser, gift: reading.gift || '', action: response.title || 'Lectura generada', cards: liveState.cards, state: 'Procesando lectura', timestamp: Date.now() }, ...liveState.activity].slice(0, 12);
+  liveState.timestamp = Date.now();
+  broadcastOverlayState('reading', { reading });
+}
+function finishExperienceReading(state = {}) {
+  liveState.readingActive = false;
+  liveState.readingQueue = Number(state.queueLength || 0);
+  liveState.timestamp = Date.now();
+  broadcastOverlayState('readingEnd', { queueLength: liveState.readingQueue });
 }
 function emit(type, data = {}, options = {}) {
   try {
@@ -147,10 +183,10 @@ function emitGift(data) {
 }
 function simulateEvent(kind) {
   const testUsers = { chat: '@sofi.yang', follow: '@nuevo.seguidor', taps: '@usuario.activo', rosita: '@carlosm', quiereMe: '@sofi.yang', corazonCoreano: '@luisortiz', rosquilla: '@mariana', corazonManos: '@valentina' };
-  const gift = kind === 'rosita' ? 'Rosita' : kind === 'quiereMe' ? 'Quiéreme' : kind === 'rosquilla' ? 'Rosquilla' : kind === 'corazonCoreano' ? 'Corazón coreano' : kind === 'corazonManos' ? 'Corazón con las manos' : undefined;
+  const gift = kind === 'rosita' ? 'Rosita' : kind === 'quiereMe' ? 'Quiéreme' : kind === 'rosquilla' ? 'Rosquilla' : kind === 'corazonManos' ? 'Corazón con las manos' : undefined;
   const giftId = gift ? kind : undefined;
   const eventType = gift ? 'gift' : kind === 'taps' ? 'like' : kind === 'quiereMe' ? 'member' : kind;
-  emit(eventType, { username: testUsers[kind] || '@prueba.lirien', comment: '¿Cómo va mi empresa?', gift, giftId, count: 1000, repeatCount: 1, repeatEnd: true }, { source: 'simulation' });
+  emit(eventType, { username: testUsers[kind] || '@prueba.lirien', comment: '¿Cómo va mi empresa?', gift, giftId, count: kind === 'taps' ? 2000 : 1, repeatCount: 1, repeatEnd: true }, { source: 'simulation' });
   return { ok: true, kind, timestamp: Date.now() };
 }
 
@@ -264,8 +300,8 @@ else {
     if (win.isMinimized()) win.restore();
     win.focus();
   });
-  app.whenReady().then(async () => { loadGiftConfig(); loadOverlayLayout(); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
-  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: 'Motor local preparado', overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), verticalWindowSize: { width: 360, height: 640 }, outputResolution: '1080x1920', outputAspectRatio: '9:16', tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: tiktokAuth?.status?.() }));
+  app.whenReady().then(async () => { loadGiftConfig(); loadOverlayLayout(); experienceEngine = createExperienceEngine({ cards: oracleCards, durationMs: 1200, onReading: applyExperienceReading, onReadingEnd: finishExperienceReading, speak: (text) => tts.speak(text, { voice: 'local', language: 'es' }) }); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
+  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: tts.status().available, tts: tts.status(), overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), verticalWindowSize: { width: 360, height: 640 }, outputResolution: '1080x1920', outputAspectRatio: '9:16', tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: tiktokAuth?.status?.() }));
   ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:open-vertical-window', async () => { const ok = await startOverlayServer(); return { ok: ok && openVerticalWindow(), verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), outputResolution: '1080x1920', outputAspectRatio: '9:16' }; });

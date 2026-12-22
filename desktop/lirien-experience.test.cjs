@@ -1,0 +1,58 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createExperienceEngine } = require('./lirien-experience.cjs');
+
+const cards = Array.from({ length: 20 }, (_, index) => ({ name: `Carta ${index + 1}`, centralMeaning: `significado ${index + 1}`, baseAdvice: `consejo ${index + 1}` }));
+
+function setup() {
+  const readings = [];
+  const engine = createExperienceEngine({ cards, durationMs: 0, onReading: (reading) => readings.push(reading) });
+  return { engine, readings };
+}
+
+test('seguir genera una lectura de una carta', () => {
+  const { engine, readings } = setup();
+  engine.handle({ type: 'follow', user: '@ana' });
+  assert.equal(readings[0].cards.length, 1);
+  assert.equal(readings[0].kind, 'follow');
+});
+
+test('cada bloque de 2000 taps genera una lectura para una persona elegible', () => {
+  const { engine, readings } = setup();
+  engine.handle({ type: 'chat', user: '@ana', comment: '¿Qué ordeno?' });
+  engine.handle({ type: 'like', user: '@ana', count: 1999 });
+  assert.equal(readings.length, 0);
+  engine.handle({ type: 'like', user: '@ana', count: 1 });
+  assert.equal(readings.length, 1);
+  assert.equal(readings[0].kind, 'taps2000');
+  assert.equal(readings[0].cards.length, 1);
+});
+
+test('Quiéreme, Rosita, Rosquilla y Corazón en las manos respetan sus cantidades', () => {
+  const { engine, readings } = setup();
+  engine.handle({ type: 'member', user: '@fan' });
+  engine.handle({ type: 'gift', user: '@rosa', gift: 'Rosita', giftId: '1' }, { cards: 1, animation: 'rose' });
+  engine.handle({ type: 'gift', user: '@rosquilla', gift: 'Rosquilla', giftId: '2' }, { cards: 2, animation: 'gold' });
+  engine.handle({ type: 'gift', user: '@profunda', gift: 'Corazón en las manos', giftId: '3' }, { cards: 3, animation: 'burst' });
+  assert.deepEqual(readings.map((reading) => reading.cards.length), [2, 1, 2, 3]);
+  assert.equal(readings[3].deep, true);
+});
+
+test('regalo no configurado se registra sin generar lectura', () => {
+  const { engine, readings } = setup();
+  const result = engine.handle({ type: 'gift', user: '@visitante', gift: 'Regalo nuevo', giftId: '999' }, undefined);
+  assert.equal(result.configured, false);
+  assert.equal(readings.length, 0);
+});
+
+test('una lectura activa conserva las siguientes lecturas en cola', () => {
+  const readings = [];
+  const engine = createExperienceEngine({ cards, durationMs: 20, onReading: (reading) => readings.push(reading) });
+  engine.handle({ type: 'follow', user: '@uno' });
+  const queued = engine.handle({ type: 'member', user: '@dos' });
+  assert.equal(queued.queued, true);
+  assert.equal(readings.length, 1);
+  return new Promise((resolve) => setTimeout(() => { assert.equal(readings.length, 2); resolve(); }, 40));
+});

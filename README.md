@@ -131,6 +131,10 @@ La puerta de calidad automatizada comprueba la versión `1.0.4`, el paquete púb
 
 Esta puerta no genera builds ni ejecuta Actions y no se considera aceptación externa: aún hacen falta Windows, OAuth/TikTok Developer, LIVE real, eventos reales y TikTok LIVE Studio.
 
+## Fase 7 — Aceptación externa controlada
+
+La Fase 7 queda preparada con un runbook de ejecución ordenada para Windows, OAuth oficial, servidor local, catálogo real por `giftId`, reglas de regalos, overlay 1080×1920, TTS, Browser Source y reconexión. El documento [docs/lirien-phase-7-external-acceptance.md](docs/lirien-phase-7-external-acceptance.md) separa evidencia real de simulaciones y permanece en estado **PENDIENTE DE EJECUCIÓN EXTERNA** hasta contar con autorización explícita para el build y una prueba con LIVE real.
+
 ## Qué falta para cerrar la hoja de ruta
 
 ### Paso 5 — LiveConnector en operación real

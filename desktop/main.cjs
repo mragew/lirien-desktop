@@ -82,10 +82,11 @@ function ensureOverlayProfile() {
 function assetStatus() {
   const root = rendererRoot();
   return {
-    rendererRoot: root,
     index: fs.existsSync(path.join(root, 'index.html')),
     hologram: fs.existsSync(path.join(root, 'assets', 'lirien-hologram-approved.png')),
-    cards: fs.existsSync(path.join(root, 'assets', 'cards', '01-el-origen.jpg')),
+    cards: oracleCards.map((card) => fs.existsSync(path.join(root, 'assets', 'cards', `${card.id}.jpg`))),
+    cardCount: oracleCards.length,
+    cardsReady: oracleCards.every((card) => fs.existsSync(path.join(root, 'assets', 'cards', `${card.id}.jpg`))),
   };
 }
 function mimeType(filePath) {
@@ -104,8 +105,7 @@ function updateState(type, data = {}) {
   };
   if (eventMap[type]) Object.assign(liveState, eventMap[type]);
   if (type === 'gift') {
-    const key = String(data.giftId || data.gift || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-    const match = Object.entries(giftConfig).find(([name]) => key.includes(name.toLowerCase().replace(/[^a-z0-9]+/g, '')))?.[1];
+    const match = data.giftId == null ? undefined : giftConfig[String(data.giftId)];
     if (match) Object.assign(liveState, { cards: match.cards || 0, animation: match.animation || 'rose', readingTitle: match.cards > 2 ? 'LECTURA COMPLETA' : match.cards > 1 ? 'DOS CARTAS' : match.cards ? 'UNA CARTA' : 'CONSEJO BREVE' });
   }
   if (type === 'viewers') { liveState.viewerCount = Number(data.count || 0); if (data.followerCount != null) liveState.followerCount = Number(data.followerCount || 0); }
@@ -143,6 +143,7 @@ function applyExperienceReading(reading) {
   liveState.activeUser = reading.user || '@usuario';
   liveState.activeGift = reading.gift || '';
   liveState.cards = reading.cards?.length || 0;
+  liveState.cardNames = reading.cards?.map((card) => card.name) || [];
   liveState.readingTitle = response.title || 'LECTURA LIRIEN';
   liveState.readingText = response.shortText || response.fullText || 'LIRIEN está preparando tu lectura.';
   liveState.animation = reading.animation || 'violet';
@@ -213,8 +214,8 @@ function startOverlayServer() {
     if (requestUrl.pathname === '/api/mara/state' || requestUrl.pathname === '/api/lirien/state') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ...liveState, version: APP_VERSION, username: `@${liveUsername}`, connection: liveConnectionState, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady, preset: SESSION_PRESET, presetState, serverState, serverPort: OVERLAY_PORT, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html` })); return; }
     if (requestUrl.pathname === '/api/mara/layout' || requestUrl.pathname === '/api/lirien/layout') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(overlayLayout)); return; }
     if (requestUrl.pathname === '/api/mara/activity' || requestUrl.pathname === '/api/lirien/activity') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(liveState.activity || [])); return; }
-    if (requestUrl.pathname === '/api/mara/profile' || requestUrl.pathname === '/api/lirien/profile') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ name: 'LIRIEN Principal', version: APP_VERSION, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, directory: overlayProfileDirectory() })); return; }
-    if (requestUrl.pathname === '/api/mara/health' || requestUrl.pathname === '/api/lirien/health') { const assets = assetStatus(); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ok: serverState === 'ready' && !overlayError && assets.index && assets.hologram && assets.cards, preset: SESSION_PRESET, presetState, serverState, serverPort: OVERLAY_PORT, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady, assets })); return; }
+    if (requestUrl.pathname === '/api/mara/profile' || requestUrl.pathname === '/api/lirien/profile') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ name: 'LIRIEN Principal', version: APP_VERSION, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html` })); return; }
+    if (requestUrl.pathname === '/api/mara/health' || requestUrl.pathname === '/api/lirien/health') { const assets = assetStatus(); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ok: serverState === 'ready' && !overlayError && assets.index && assets.hologram && assets.cardsReady, preset: SESSION_PRESET, presetState, serverState, serverPort: OVERLAY_PORT, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady, assets })); return; }
     if (requestUrl.pathname === '/api/mara/events' || requestUrl.pathname === '/api/lirien/events') { response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-store', Connection: 'keep-alive', 'Access-Control-Allow-Origin': '*' }); response.write(`event: ready\ndata: ${JSON.stringify({ type: 'ready', data: { version: APP_VERSION, state: liveState } })}\n\n`); overlayClients.add(response); request.on('close', () => overlayClients.delete(response)); return; }
     if (requestUrl.pathname === '/api/mara/test-event' || requestUrl.pathname === '/api/lirien/test-event') { const kind = requestUrl.searchParams.get('kind') || 'chat'; const result = simulateEvent(kind); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(result)); return; }
     let relativePath = decodeURIComponent(requestUrl.pathname);
@@ -317,6 +318,8 @@ else {
   ipcMain.handle('mara:get-overlay-layout', () => overlayLayout);
   ipcMain.handle('mara:set-overlay-layout', (_event, layout) => ({ ok: true, layout: saveOverlayLayout(layout) }));
   ipcMain.handle('mara:get-gifts', async (_event, username) => {
+    if (!tiktokAuth?.status?.().connected) return { ok: false, error: 'Autoriza primero la cuenta de TikTok para cargar el catálogo real.' };
+    if (!tiktokConnected) return { ok: false, error: 'Conecta un LIVE activo antes de cargar el catálogo real de regalos.' };
     const normalized = String(username || liveUsername || '').trim().replace(/^@/, '');
     if (!normalized) return { ok: false, error: 'Indica un usuario LIVE.' };
     try {

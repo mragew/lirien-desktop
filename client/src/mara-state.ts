@@ -17,8 +17,11 @@ export type MaraOverlayState = {
   activeUser: string;
   activeGift: string;
   cards: number;
+  cardNames?: string[];
   readingTitle: string;
   readingText: string;
+  readingActive?: boolean;
+  readingQueue?: number;
   animation: string;
   timestamp: number;
   activity?: Array<{ type: string; user: string; gift?: string; action?: string; cards?: number; state?: string; timestamp: number }>;
@@ -39,7 +42,7 @@ export const initialMaraOverlayState: MaraOverlayState = {
   activeGift: "",
   cards: 0,
   readingTitle: "ESPERANDO LECTURA",
-  readingText: "Las preguntas generales pueden participar gratuitamente. Los seguidores y taps no generan cartas; las lecturas se activan mediante los regalos configurados.",
+  readingText: "LIRIEN está lista para recibir preguntas, seguidores, tap tap acumulados y regalos configurados.",
   animation: "ambient",
   timestamp: Date.now(),
   activity: [],

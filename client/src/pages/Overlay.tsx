@@ -95,7 +95,7 @@ function layoutStyle(item: OverlayLayout[OverlayLayoutKey]): CSSProperties {
 }
 
 function cardForState(state: MaraOverlayState) {
-  const key = `${state.activeGift || ""} ${state.readingTitle || ""}`.toUpperCase();
+  const key = `${state.cardNames?.[0] || ""} ${state.activeGift || ""} ${state.readingTitle || ""}`.toUpperCase();
   const matched = cardCatalog.find((card) => card.aliases.some((alias) => key.includes(alias)));
   if (matched) return matched;
   const seed = Math.max(0, Number(state.timestamp || 0));

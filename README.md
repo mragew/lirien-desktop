@@ -119,6 +119,12 @@ El renderer se construye con base relativa para funcionar dentro de `app.asar` y
 
 No se solicitan contraseñas ni cookies dentro de LIRIEN. La autorización oficial usa OAuth 2.0 + PKCE, valida `state`, intercambia el código en el proceso principal y guarda los tokens con `safeStorage` de Electron. TikTok debe tener registrada la redirect URI de escritorio, por defecto `http://127.0.0.1:8791/oauth/tiktok/callback`. La autorización de cuenta no garantiza por sí sola permisos de regalos/eventos LIVE: esos scopes o el relay de eventos deben estar aprobados y configurados por TikTok.
 
+## Fase 5 — Endurecimiento y aceptación de producción
+
+La Fase 5 corrige la identidad estricta de regalos por `giftId`, transporta la carta seleccionada al overlay, verifica las 20 imágenes en el health check, exige autorización y LIVE activo para consultar el catálogo real y evita exponer rutas absolutas del sistema en endpoints públicos. El checklist completo está en [docs/lirien-phase-5-production-acceptance.md](docs/lirien-phase-5-production-acceptance.md).
+
+La aceptación externa todavía requiere un build autorizado, Windows, credenciales TikTok Developer, una cuenta con LIVE activo y TikTok LIVE Studio. El código validado no equivale todavía a una prueba real de producción.
+
 ## Qué falta para cerrar la hoja de ruta
 
 ### Paso 5 — LiveConnector en operación real

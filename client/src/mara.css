@@ -42,3 +42,4 @@
 .editor-preview-frame .overlay-response h2{font-size:clamp(16px,1.8vw,34px)}
 .editor-preview-frame .overlay-response p{font-size:clamp(12px,1.15vw,24px);line-height:1.35}
 .editor-preview-frame .overlay-card{font-size:clamp(12px,1.1vw,22px)}
+.auth-reset-button{width:100%;margin-top:8px;font-size:9px}

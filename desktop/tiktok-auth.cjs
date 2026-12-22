@@ -239,7 +239,15 @@ function createTikTokAuth({ app, shell, safeStorage, emit }) {
     return status();
   }
 
-  return { load, start, refreshIfNeeded, logout, cancel, status, saveConfig };
+  function clearConfig() {
+    clearPending();
+    try { fs.rmSync(configFile(), { force: true }); } catch {}
+    storedConfig = {};
+    emit?.('tiktokAuth', status());
+    return status();
+  }
+
+  return { load, start, refreshIfNeeded, logout, cancel, status, saveConfig, clearConfig };
 }
 
 module.exports = { createTikTokAuth, CALLBACK_PORT };

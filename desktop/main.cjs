@@ -312,6 +312,7 @@ else {
   ipcMain.handle('mara:set-connection-mode', (_event, mode) => { connectionMode = connectionModes.has(String(mode)) ? String(mode) : 'fallback'; return { ok: true, connectionMode }; });
   ipcMain.handle('mara:tiktok-auth-status', () => tiktokAuth?.status?.() || { configured: false, connected: false });
   ipcMain.handle('mara:configure-tiktok-auth', (_event, credentials) => { try { return { ok: true, auth: tiktokAuth.saveConfig(credentials) }; } catch (error) { return { ok: false, error: error?.message || 'No se pudieron guardar las credenciales de TikTok.', auth: tiktokAuth.status() }; } });
+  ipcMain.handle('mara:reset-tiktok-auth-config', () => { try { return { ok: true, auth: tiktokAuth.clearConfig() }; } catch (error) { return { ok: false, error: error?.message || 'No se pudieron restablecer las credenciales de TikTok.', auth: tiktokAuth.status() }; } });
   ipcMain.handle('mara:start-tiktok-auth', async () => { try { return await tiktokAuth.start(); } catch (error) { const message = error?.message || 'No se pudo iniciar la autorización de TikTok.'; emitUi('tiktokAuthError', { message }); return { ok: false, error: message, auth: tiktokAuth.status() }; } });
   ipcMain.handle('mara:cancel-tiktok-auth', () => tiktokAuth?.cancel?.() || { configured: false, connected: false });
   ipcMain.handle('mara:logout-tiktok', async () => { if (tiktokConnected) disconnectLive(); sessionState = 'idle'; return tiktokAuth.logout(); });

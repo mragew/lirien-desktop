@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('maraDesktop', {
   setConnectionMode: (mode) => ipcRenderer.invoke('mara:set-connection-mode', mode),
   getTikTokAuthStatus: () => ipcRenderer.invoke('mara:tiktok-auth-status'),
   configureTikTokAuth: (credentials) => ipcRenderer.invoke('mara:configure-tiktok-auth', credentials),
+  resetTikTokAuthConfig: () => ipcRenderer.invoke('mara:reset-tiktok-auth-config'),
   startTikTokAuth: () => ipcRenderer.invoke('mara:start-tiktok-auth'),
   cancelTikTokAuth: () => ipcRenderer.invoke('mara:cancel-tiktok-auth'),
   logoutTikTok: () => ipcRenderer.invoke('mara:logout-tiktok'),

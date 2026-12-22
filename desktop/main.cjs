@@ -8,6 +8,7 @@ const { LirienLiveConnector } = require('./live-connector.cjs');
 const APP_VERSION = '1.0.4';
 
 let win;
+let verticalWindow;
 let overlayServer;
 let overlayListening = false;
 let overlayStartPromise;
@@ -245,6 +246,16 @@ function createWindow() {
   win.on('closed', () => { win = null; });
   win.loadFile(path.join(rendererRoot(), 'index.html'));
 }
+function openVerticalWindow() {
+  if (verticalWindow && !verticalWindow.isDestroyed()) { verticalWindow.show(); verticalWindow.focus(); return true; }
+  verticalWindow = new BrowserWindow({ width: 360, height: 640, minWidth: 270, minHeight: 480, backgroundColor: '#080611', title: 'LIRIEN · Ventana vertical 9:16', webPreferences: { contextIsolation: true, nodeIntegration: false } });
+  verticalWindow.setAspectRatio(9 / 16);
+  verticalWindow.on('closed', () => { verticalWindow = undefined; emitUi('verticalWindow', { open: false }); });
+  verticalWindow.loadURL(`http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`);
+  emitUi('verticalWindow', { open: true, width: 360, height: 640, resolution: '1080x1920', aspectRatio: '9:16' });
+  return true;
+}
+function closeVerticalWindow() { if (verticalWindow && !verticalWindow.isDestroyed()) verticalWindow.close(); verticalWindow = undefined; emitUi('verticalWindow', { open: false }); return true; }
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
 else {
@@ -254,9 +265,11 @@ else {
     win.focus();
   });
   app.whenReady().then(async () => { loadGiftConfig(); loadOverlayLayout(); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
-  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: 'Motor local preparado', overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: tiktokAuth?.status?.() }));
+  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: 'Motor local preparado', overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), verticalWindowSize: { width: 360, height: 640 }, outputResolution: '1080x1920', outputAspectRatio: '9:16', tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: tiktokAuth?.status?.() }));
   ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
+  ipcMain.handle('mara:open-vertical-window', async () => { const ok = await startOverlayServer(); return { ok: ok && openVerticalWindow(), verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), outputResolution: '1080x1920', outputAspectRatio: '9:16' }; });
+  ipcMain.handle('mara:close-vertical-window', () => ({ ok: closeVerticalWindow(), verticalWindowOpen: false }));
   ipcMain.handle('mara:connect-live', async (_event, username) => { try { return await connectLive(username); } catch (error) { const message = error?.message || 'No se pudo conectar al LIVE.'; emitUi('connectionError', { message, reason: isOfflineError(error) ? 'offline' : 'error' }); return { connected: false, error: message }; } });
   ipcMain.handle('mara:disconnect-live', () => { disconnectLive(); return { connected: false, sessionState }; });
   ipcMain.handle('mara:set-connection-mode', (_event, mode) => { connectionMode = connectionModes.has(String(mode)) ? String(mode) : 'fallback'; return { ok: true, connectionMode }; });

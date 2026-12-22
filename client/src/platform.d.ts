@@ -10,6 +10,9 @@ declare global {
     overlayError?: string;
     serverState?: "stopped" | "starting" | "ready" | "error";
     presetState?: "ready" | "error";
+    verticalWindowOpen?: boolean;
+    outputResolution?: string;
+    outputAspectRatio?: string;
     tiktokConnected?: boolean;
     liveConnectionState?: "waiting" | "searching" | "connected" | "offline" | "ended" | "error" | "disconnected";
     eventStreamReady?: boolean;
@@ -28,6 +31,8 @@ declare global {
       getStatus?: () => Promise<MaraDesktopStatus>;
       startOverlay?: () => Promise<Partial<MaraDesktopStatus>>;
       restartOverlay?: () => Promise<Partial<MaraDesktopStatus>>;
+      openVerticalWindow?: () => Promise<{ ok: boolean; verticalWindowOpen?: boolean; outputResolution?: string; outputAspectRatio?: string }>;
+      closeVerticalWindow?: () => Promise<{ ok: boolean; verticalWindowOpen?: boolean }>;
       connectLive?: (username: string) => Promise<{ connected: boolean; username?: string; roomId?: string; error?: string }>;
       disconnectLive?: () => Promise<{ connected: boolean }>;
       setConnectionMode?: (mode: "server" | "browser" | "socket" | "fallback") => Promise<{ ok: boolean; connectionMode: string }>;

@@ -4,6 +4,8 @@ contextBridge.exposeInMainWorld('maraDesktop', {
   getStatus: () => ipcRenderer.invoke('mara:status'),
   startOverlay: () => ipcRenderer.invoke('mara:start-overlay'),
   restartOverlay: () => ipcRenderer.invoke('mara:restart-overlay'),
+  openVerticalWindow: () => ipcRenderer.invoke('mara:open-vertical-window'),
+  closeVerticalWindow: () => ipcRenderer.invoke('mara:close-vertical-window'),
   connectLive: (username) => ipcRenderer.invoke('mara:connect-live', username),
   disconnectLive: () => ipcRenderer.invoke('mara:disconnect-live'),
   setConnectionMode: (mode) => ipcRenderer.invoke('mara:set-connection-mode', mode),

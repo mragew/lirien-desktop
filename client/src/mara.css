@@ -33,3 +33,12 @@
 .server-mode-card{border-color:rgba(140,232,255,.25);background:linear-gradient(145deg,rgba(18,39,55,.55),rgba(12,8,21,.9))}
 .server-mode-card .server-url{display:block;margin-top:9px;padding:8px;border:1px solid var(--li-line);border-radius:8px;color:var(--li-cyan);background:#090711;font-size:9px;line-height:1.4;word-break:break-all}
 .overlay-url-small b{display:block;margin-bottom:3px;color:var(--li-text);font-size:9px}
+
+/* Editor: mesa de trabajo centrada, zoom controlado y tipografía de producción */
+.editor-preview-viewport{cursor:grab;touch-action:none;overscroll-behavior:contain}
+.editor-preview-viewport:active{cursor:grabbing}
+.editor-preview-frame{will-change:transform}
+.editor-preview-frame .overlay-question strong{font-size:clamp(16px,1.6vw,30px)}
+.editor-preview-frame .overlay-response h2{font-size:clamp(16px,1.8vw,34px)}
+.editor-preview-frame .overlay-response p{font-size:clamp(12px,1.15vw,24px);line-height:1.35}
+.editor-preview-frame .overlay-card{font-size:clamp(12px,1.1vw,22px)}

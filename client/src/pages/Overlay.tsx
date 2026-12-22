@@ -33,6 +33,7 @@ function useOverlayState(livePreview: boolean) {
   useEffect(() => {
     if (livePreview) return;
     let active = true;
+    let source: EventSource | undefined;
     const load = async () => {
       try {
         const response = await fetch("/api/lirien/state", { cache: "no-store" });
@@ -40,8 +41,24 @@ function useOverlayState(livePreview: boolean) {
       } catch { /* mantiene el último estado durante el arranque */ }
     };
     load();
-    const timer = window.setInterval(load, 700);
-    return () => { active = false; window.clearInterval(timer); };
+    if (typeof EventSource !== "undefined") {
+      source = new EventSource("/api/lirien/events");
+      source.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload?.data && active) setState((previous) => ({ ...previous, ...payload.data }));
+        } catch { /* un evento inválido no debe romper el overlay */ }
+      };
+      source.addEventListener("ready", (event) => {
+        try {
+          const payload = JSON.parse((event as MessageEvent).data);
+          if (payload?.data?.state && active) setState((previous) => ({ ...previous, ...payload.data.state }));
+        } catch { /* mantiene el estado actual */ }
+      });
+      source.onerror = load;
+    }
+    const timer = window.setInterval(load, 3000);
+    return () => { active = false; window.clearInterval(timer); source?.close(); };
   }, [livePreview]);
   return state;
 }

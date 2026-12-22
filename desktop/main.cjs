@@ -19,7 +19,10 @@ let liveConnectionState = 'waiting';
 let eventStreamReady = false;
 let tiktokAuth;
 const giftRepeatBuffer = new Map();
+const giftCooldowns = new Map();
+const overlayClients = new Set();
 const OVERLAY_PORT = 8790;
+const GIFT_COOLDOWN_MS = 4000;
 const connectionModes = new Set(['server', 'fallback']);
 let connectionMode = 'server';
 const defaultGiftConfig = {
@@ -87,7 +90,7 @@ function updateState(type, data = {}) {
     chat: { activeEvent: 'NUEVA CONSULTA', activeUser: user, ticker: `NUEVA CONSULTA · ${user} · ${data.comment || 'mensaje recibido'}`, cards: 0, activeGift: '', readingTitle: 'CONSEJO BREVE', animation: 'scan' },
     follow: { activeEvent: 'NUEVO SEGUIDOR', activeUser: user, ticker: `NUEVO SEGUIDOR · ${user}`, cards: 0, readingTitle: 'CONSEJO BREVE', animation: 'violet' },
     like: { activeEvent: 'TAPS DEL LIVE', activeUser: user, ticker: `TAPS · ${user} · ${data.count || 1}`, cards: 0, activeGift: '', readingTitle: 'ACTIVIDAD DEL LIVE', animation: 'scan' },
-    gift: { activeEvent: String(data.gift || 'REGALO').toUpperCase(), activeUser: user, activeGift: data.gift || 'regalo', ticker: `${String(data.gift || 'REGALO').toUpperCase()} · ${user}${data.count > 1 ? ` · x${data.count}` : ''}`, cards: data.cards ?? 1, readingTitle: data.cards > 2 ? 'LECTURA COMPLETA' : data.cards > 1 ? 'DOS CARTAS' : 'UNA CARTA', animation: data.animation || 'rose' },
+    gift: { activeEvent: String(data.gift || 'REGALO').toUpperCase(), activeUser: user, activeGift: data.gift || 'regalo', ticker: `${String(data.gift || 'REGALO').toUpperCase()} · ${user}${data.count > 1 ? ` · x${data.count}` : ''}`, cards: 0, readingTitle: 'EVENTO RECIBIDO', animation: data.animation || 'rose' },
     member: { activeEvent: 'NUEVO MIEMBRO FAN CLUB', activeUser: user, fanTicker: `NUEVO MIEMBRO FAN CLUB · ${user}`, ticker: `QUIÉREME · ${user} · Fan Club`, cards: 0, activeGift: '', readingTitle: 'FAN CLUB', animation: 'heart' },
     share: { activeEvent: 'NUEVO SHARE', activeUser: user, ticker: `NUEVO SHARE · ${user}`, cards: 0, activeGift: '', readingTitle: 'ACTIVIDAD DEL LIVE', animation: 'violet' },
   };
@@ -95,7 +98,7 @@ function updateState(type, data = {}) {
   if (type === 'gift') {
     const key = String(data.giftId || data.gift || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
     const match = Object.entries(giftConfig).find(([name]) => key.includes(name.toLowerCase().replace(/[^a-z0-9]+/g, '')))?.[1];
-    if (match) Object.assign(liveState, { cards: match.cards, animation: match.animation, readingTitle: match.cards > 2 ? 'LECTURA COMPLETA' : match.cards > 1 ? 'DOS CARTAS' : match.cards ? 'UNA CARTA' : 'CONSEJO BREVE' });
+    if (match) Object.assign(liveState, { cards: match.cards || 0, animation: match.animation || 'rose', readingTitle: match.cards > 2 ? 'LECTURA COMPLETA' : match.cards > 1 ? 'DOS CARTAS' : match.cards ? 'UNA CARTA' : 'CONSEJO BREVE' });
   }
   if (type === 'viewers') { liveState.viewerCount = Number(data.count || 0); if (data.followerCount != null) liveState.followerCount = Number(data.followerCount || 0); }
   if (type === 'chat' && data.comment) liveState.chat = [{ user, comment: data.comment }, ...liveState.chat].slice(0, 6);
@@ -109,7 +112,11 @@ function isWindowAlive(target = win) {
 }
 function emitNormalized(event) {
   updateState(event.type, event);
-  if (isWindowAlive()) win.webContents.send('mara:event', { type: event.type, data: event, username: liveUsername, timestamp: event.timestamp });
+  const payload = { type: event.type, data: event, username: liveUsername, timestamp: event.timestamp };
+  for (const client of overlayClients) {
+    try { client.write(`event: ${event.type}\ndata: ${JSON.stringify(payload)}\n\n`); } catch { overlayClients.delete(client); }
+  }
+  if (isWindowAlive()) win.webContents.send('mara:event', payload);
 }
 function emit(type, data = {}, options = {}) {
   try {
@@ -127,7 +134,11 @@ function emitGift(data) {
   const totalCount = (giftRepeatBuffer.get(bufferKey) || 0) + gift.repeatCount;
   if (!gift.repeatEnd) { giftRepeatBuffer.set(bufferKey, totalCount); return; }
   giftRepeatBuffer.delete(bufferKey);
-  emitNormalized({ ...gift, repeatCount: totalCount, count: totalCount, timestamp: Date.now(), eventId: `gift:${gift.user}:${gift.giftId || gift.gift}:${Date.now()}` });
+  const eventKey = `${gift.user}:${gift.giftId || gift.gift}`.toLowerCase();
+  const now = Date.now();
+  if ((giftCooldowns.get(eventKey) || 0) > now) return;
+  giftCooldowns.set(eventKey, now + GIFT_COOLDOWN_MS);
+  emitNormalized({ ...gift, repeatCount: totalCount, count: totalCount, timestamp: now, eventId: `gift:${gift.user}:${gift.giftId || gift.gift}:${now}` });
 }
 function simulateEvent(kind) {
   const testUsers = { chat: '@sofi.yang', follow: '@nuevo.seguidor', taps: '@usuario.activo', rosita: '@carlosm', quiereMe: '@sofi.yang', corazonCoreano: '@luisortiz', rosquilla: '@mariana', corazonManos: '@valentina' };
@@ -161,6 +172,7 @@ function startOverlayServer() {
     if (requestUrl.pathname === '/api/mara/activity' || requestUrl.pathname === '/api/lirien/activity') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(liveState.activity || [])); return; }
     if (requestUrl.pathname === '/api/mara/profile' || requestUrl.pathname === '/api/lirien/profile') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ name: 'LIRIEN Principal', version: APP_VERSION, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, directory: overlayProfileDirectory() })); return; }
     if (requestUrl.pathname === '/api/mara/health' || requestUrl.pathname === '/api/lirien/health') { const assets = assetStatus(); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ok: !overlayError && assets.index && assets.hologram && assets.cards, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady, port: OVERLAY_PORT, assets })); return; }
+    if (requestUrl.pathname === '/api/mara/events' || requestUrl.pathname === '/api/lirien/events') { response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-store', Connection: 'keep-alive', 'Access-Control-Allow-Origin': '*' }); response.write(`event: ready\ndata: ${JSON.stringify({ type: 'ready', data: { version: APP_VERSION, state: liveState } })}\n\n`); overlayClients.add(response); request.on('close', () => overlayClients.delete(response)); return; }
     if (requestUrl.pathname === '/api/mara/test-event' || requestUrl.pathname === '/api/lirien/test-event') { const kind = requestUrl.searchParams.get('kind') || 'chat'; const result = simulateEvent(kind); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(result)); return; }
     let relativePath = decodeURIComponent(requestUrl.pathname);
     if (relativePath === '/' || relativePath === '/mara-overlay' || relativePath === '/mara-overlay/' || relativePath === '/mara-overlay/index.html' || relativePath === '/lirien-overlay' || relativePath === '/lirien-overlay/' || relativePath === '/lirien-overlay/index.html' || relativePath === '/lirien-overlay/mobile.html') relativePath = '/index.html';
@@ -179,10 +191,10 @@ function startOverlayServer() {
   });
   return overlayStartPromise;
 }
-function stopOverlayServer() { if (!overlayServer) return; try { overlayServer.close(); } catch {} overlayListening = false; overlayStartPromise = undefined; overlayServer = undefined; }
+function stopOverlayServer() { for (const client of overlayClients) { try { client.end(); } catch {} } overlayClients.clear(); if (!overlayServer) return; try { overlayServer.close(); } catch {} overlayListening = false; overlayStartPromise = undefined; overlayServer = undefined; }
 function disconnectLive() {
   if (liveConnection) { try { liveConnection.disconnect(); } catch {} liveConnection.removeAllListeners(); liveConnection = undefined; }
-  tiktokConnected = false; liveConnectionState = 'disconnected'; liveState.connection = 'disconnected'; liveState.timestamp = Date.now(); emitUi('connection', { connected: false, username: liveUsername });
+  tiktokConnected = false; liveConnectionState = 'disconnected'; liveState.connection = 'disconnected'; liveState.timestamp = Date.now(); emit('connection', { connected: false, username: liveUsername }, { source: 'system' });
 }
 function isOfflineError(error) { return /not online|offline|couldn't find|no live/i.test(String(error?.message || error || '')); }
 async function connectLive(username) {

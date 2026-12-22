@@ -1,6 +1,6 @@
 'use strict';
 
-const EVENT_TYPES = new Set(['chat', 'gift', 'follow', 'like', 'share', 'member', 'viewers', 'streamEnd']);
+const EVENT_TYPES = new Set(['chat', 'gift', 'follow', 'like', 'share', 'member', 'viewers', 'streamEnd', 'connection', 'reconnect', 'disconnect', 'error']);
 
 function normalizeUser(data = {}) {
   const raw = data?.user?.uniqueId
@@ -43,6 +43,12 @@ function normalizeEvent(type, data = {}, options = {}) {
   if (normalizedType === 'chat') event.comment = String(data.comment || data.message || '');
   if (normalizedType === 'gift') Object.assign(event, normalizeGift(data));
   if (normalizedType === 'like' || normalizedType === 'viewers') event.count = Math.max(0, Number(data.count || data.likeCount || data.totalLikeCount || data.viewerCount || 0));
+  if (['connection', 'reconnect', 'disconnect'].includes(normalizedType)) {
+    event.connected = Boolean(data.connected);
+    if (data.roomId != null) event.roomId = String(data.roomId);
+    if (data.reason) event.reason = String(data.reason);
+  }
+  if (normalizedType === 'error') event.message = String(data.message || data.error || 'Error del conector LIVE');
   if (normalizedType === 'streamEnd') event.user = user === '@usuario' ? undefined : user;
   return event;
 }

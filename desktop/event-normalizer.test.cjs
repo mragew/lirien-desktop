@@ -57,3 +57,17 @@ test('normaliza regalos mínimos sin romper el flujo', () => {
     diamondCount: 0,
   });
 });
+
+test('normaliza estados de conexión sin lanzar evento no soportado', () => {
+  const event = normalizeEvent('connection', { connected: false, username: '@mragew.games', reason: 'user' }, { source: 'system', timestamp: 42 });
+  assert.equal(event.type, 'connection');
+  assert.equal(event.connected, false);
+  assert.equal(event.reason, 'user');
+  assert.equal(event.source, 'system');
+});
+
+test('normaliza errores del conector como eventos seguros', () => {
+  const event = normalizeEvent('error', { message: 'LIVE no disponible' });
+  assert.equal(event.type, 'error');
+  assert.equal(event.message, 'LIVE no disponible');
+});

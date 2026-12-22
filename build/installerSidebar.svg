@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="164" height="314" viewBox="0 0 164 314">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="34%" r="82%">
+      <stop offset="0" stop-color="#47256b"/>
+      <stop offset="0.55" stop-color="#1a0d2d"/>
+      <stop offset="1" stop-color="#07040d"/>
+    </radialGradient>
+    <linearGradient id="line" x1="0" x2="1">
+      <stop offset="0" stop-color="#8f5bd0" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#d5a5ff" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#8f5bd0" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <clipPath id="portrait"><rect x="18" y="34" width="128" height="194" rx="62"/></clipPath>
+  </defs>
+  <rect width="164" height="314" fill="url(#bg)"/>
+  <path d="M0 26H164M0 258H164" stroke="#c58bff" stroke-opacity=".2"/>
+  <path d="M8 22h22v12M156 22h-22v12M8 292h22v-12M156 292h-22v12" fill="none" stroke="#c58bff" stroke-opacity=".55"/>
+  <g opacity=".45" stroke="#b982ee" stroke-width=".6" fill="none">
+    <path d="M0 75h25l10-10h18M164 86h-22l-10 10H98M0 236h18l12-12h21M164 216h-19l-9 9h-24"/>
+    <circle cx="55" cy="65" r="2" fill="#d9b3ff"/><circle cx="98" cy="96" r="2" fill="#75e9ff"/><circle cx="51" cy="224" r="2" fill="#75e9ff"/><circle cx="128" cy="216" r="2" fill="#d9b3ff"/>
+  </g>
+  <ellipse cx="82" cy="162" rx="65" ry="82" fill="#ab6dff" opacity=".15" filter="url(#glow)"/>
+  <image href="../client/public/assets/lirien-hologram-approved.png" x="14" y="32" width="136" height="198" preserveAspectRatio="xMidYMid meet" opacity=".92" style="mix-blend-mode:screen" clip-path="url(#portrait)"/>
+  <g stroke="url(#line)" fill="none" filter="url(#glow)"><ellipse cx="82" cy="132" rx="62" ry="10"/><ellipse cx="82" cy="166" rx="50" ry="8"/></g>
+  <text x="82" y="260" fill="#f1dcff" font-family="Georgia,serif" font-size="20" text-anchor="middle" letter-spacing="3">LIRIEN</text>
+  <text x="82" y="278" fill="#c99bf0" font-family="Arial,sans-serif" font-size="6.5" text-anchor="middle" letter-spacing="1.6">ORÁCULO DIGITAL</text>
+  <text x="82" y="290" fill="#e6c9ff" font-family="Arial,sans-serif" font-size="6" text-anchor="middle" letter-spacing="1.4">AGEW MARK</text>
+  <path d="M28 300h108" stroke="#cda0ff" stroke-opacity=".42"/>
+  <circle cx="17" cy="300" r="2" fill="#75e9ff"/><circle cx="147" cy="300" r="2" fill="#d9b3ff"/>
+</svg>

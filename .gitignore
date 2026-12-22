@@ -5,6 +5,11 @@
 # Build outputs
 dist/
 build/
+!build/
+!build/icon.ico
+!build/icon.png
+!build/installerSidebar.svg
+!build/installerSidebar.bmp
 *.dist
 
 # Environment variables

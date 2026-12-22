@@ -19,6 +19,8 @@ let liveConnectionState = 'waiting';
 let eventStreamReady = false;
 let sessionState = 'idle';
 const SESSION_PRESET = 'lirien-vertical-1080x1920';
+let presetState = 'ready';
+let serverState = 'stopped';
 let tiktokAuth;
 const giftRepeatBuffer = new Map();
 const giftCooldowns = new Map();
@@ -161,19 +163,21 @@ function serveFile(relativePath, response) {
   });
 }
 function startOverlayServer() {
-  if (overlayListening) return Promise.resolve(true);
+  if (overlayListening) { serverState = 'ready'; return Promise.resolve(true); }
   if (overlayStartPromise) return overlayStartPromise;
   if (overlayServer) { try { overlayServer.close(); } catch {} overlayServer = undefined; }
+  serverState = 'starting';
+  emitUi('serverState', { state: serverState, preset: SESSION_PRESET, port: OVERLAY_PORT });
   overlayStartPromise = new Promise((resolve) => {
     ensureOverlayProfile();
     overlayServer = http.createServer((request, response) => {
     response.setHeader('X-LIRIEN-Version', APP_VERSION);
     const requestUrl = new URL(request.url || '/', `http://127.0.0.1:${OVERLAY_PORT}`);
-    if (requestUrl.pathname === '/api/mara/state' || requestUrl.pathname === '/api/lirien/state') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ...liveState, version: APP_VERSION, username: `@${liveUsername}`, connection: liveConnectionState, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady })); return; }
+    if (requestUrl.pathname === '/api/mara/state' || requestUrl.pathname === '/api/lirien/state') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ...liveState, version: APP_VERSION, username: `@${liveUsername}`, connection: liveConnectionState, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady, preset: SESSION_PRESET, presetState, serverState, serverPort: OVERLAY_PORT, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html` })); return; }
     if (requestUrl.pathname === '/api/mara/layout' || requestUrl.pathname === '/api/lirien/layout') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(overlayLayout)); return; }
     if (requestUrl.pathname === '/api/mara/activity' || requestUrl.pathname === '/api/lirien/activity') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(liveState.activity || [])); return; }
     if (requestUrl.pathname === '/api/mara/profile' || requestUrl.pathname === '/api/lirien/profile') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ name: 'LIRIEN Principal', version: APP_VERSION, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, directory: overlayProfileDirectory() })); return; }
-    if (requestUrl.pathname === '/api/mara/health' || requestUrl.pathname === '/api/lirien/health') { const assets = assetStatus(); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ok: !overlayError && assets.index && assets.hologram && assets.cards, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady, port: OVERLAY_PORT, assets })); return; }
+    if (requestUrl.pathname === '/api/mara/health' || requestUrl.pathname === '/api/lirien/health') { const assets = assetStatus(); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ok: serverState === 'ready' && !overlayError && assets.index && assets.hologram && assets.cards, preset: SESSION_PRESET, presetState, serverState, serverPort: OVERLAY_PORT, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady, assets })); return; }
     if (requestUrl.pathname === '/api/mara/events' || requestUrl.pathname === '/api/lirien/events') { response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-store', Connection: 'keep-alive', 'Access-Control-Allow-Origin': '*' }); response.write(`event: ready\ndata: ${JSON.stringify({ type: 'ready', data: { version: APP_VERSION, state: liveState } })}\n\n`); overlayClients.add(response); request.on('close', () => overlayClients.delete(response)); return; }
     if (requestUrl.pathname === '/api/mara/test-event' || requestUrl.pathname === '/api/lirien/test-event') { const kind = requestUrl.searchParams.get('kind') || 'chat'; const result = simulateEvent(kind); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(result)); return; }
     let relativePath = decodeURIComponent(requestUrl.pathname);
@@ -182,18 +186,21 @@ function startOverlayServer() {
     });
   overlayServer.on('listening', () => {
     overlayListening = true;
+    serverState = 'ready';
+    presetState = 'ready';
     overlayError = '';
     overlayStartPromise = undefined;
     resolve(true);
     if (isWindowAlive()) win.webContents.send('mara:event', { type: 'overlayReady', data: { port: OVERLAY_PORT }, timestamp: Date.now() });
+    emitUi('serverState', { state: serverState, preset: SESSION_PRESET, port: OVERLAY_PORT, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html` });
   });
-  overlayServer.on('error', (error) => { overlayListening = false; overlayError = error.code === 'EADDRINUSE' ? `El puerto ${OVERLAY_PORT} está ocupado. Cierra otra instancia de LIRIEN y pulsa Reiniciar overlay.` : (error.message || 'No se pudo iniciar el servidor overlay.'); overlayStartPromise = undefined; resolve(false); emitUi('overlayError', { message: overlayError }); });
+  overlayServer.on('error', (error) => { overlayListening = false; serverState = 'error'; overlayError = error.code === 'EADDRINUSE' ? `El puerto ${OVERLAY_PORT} está ocupado. Cierra otra instancia de LIRIEN y pulsa Reiniciar overlay.` : (error.message || 'No se pudo iniciar el servidor overlay.'); overlayStartPromise = undefined; resolve(false); emitUi('serverState', { state: serverState, preset: SESSION_PRESET, port: OVERLAY_PORT, error: overlayError }); emitUi('overlayError', { message: overlayError }); });
   overlayServer.on('clientError', (error, socket) => { try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch {} });
-  try { overlayServer.listen({ port: OVERLAY_PORT, host: '127.0.0.1', exclusive: true }); } catch (error) { overlayError = error.message || 'No se pudo iniciar el servidor overlay.'; overlayStartPromise = undefined; resolve(false); emitUi('overlayError', { message: overlayError }); }
+  try { overlayServer.listen({ port: OVERLAY_PORT, host: '127.0.0.1', exclusive: true }); } catch (error) { serverState = 'error'; overlayError = error.message || 'No se pudo iniciar el servidor overlay.'; overlayStartPromise = undefined; resolve(false); emitUi('serverState', { state: serverState, preset: SESSION_PRESET, port: OVERLAY_PORT, error: overlayError }); emitUi('overlayError', { message: overlayError }); }
   });
   return overlayStartPromise;
 }
-function stopOverlayServer() { for (const client of overlayClients) { try { client.end(); } catch {} } overlayClients.clear(); if (!overlayServer) return; try { overlayServer.close(); } catch {} overlayListening = false; overlayStartPromise = undefined; overlayServer = undefined; }
+function stopOverlayServer() { for (const client of overlayClients) { try { client.end(); } catch {} } overlayClients.clear(); if (!overlayServer) { serverState = 'stopped'; return; } try { overlayServer.close(); } catch {} overlayListening = false; serverState = 'stopped'; overlayStartPromise = undefined; overlayServer = undefined; emitUi('serverState', { state: serverState, preset: SESSION_PRESET, port: OVERLAY_PORT }); }
 function disconnectLive() {
   if (liveConnection) { liveConnection.disconnect().catch(() => {}); liveConnection.removeAllListeners(); liveConnection = undefined; }
   tiktokConnected = false; liveConnectionState = 'disconnected'; sessionState = tiktokAuth?.status?.().connected ? 'authorized' : 'stopped'; liveState.connection = 'disconnected'; liveState.timestamp = Date.now(); emit('connection', { connected: false, username: liveUsername, reason: 'user' }, { source: 'system' });
@@ -247,9 +254,9 @@ else {
     win.focus();
   });
   app.whenReady().then(async () => { loadGiftConfig(); loadOverlayLayout(); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
-  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: 'Motor local preparado', overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: tiktokAuth?.status?.() }));
-  ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT }; });
-  ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT }; });
+  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: 'Motor local preparado', overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: tiktokAuth?.status?.() }));
+  ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
+  ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:connect-live', async (_event, username) => { try { return await connectLive(username); } catch (error) { const message = error?.message || 'No se pudo conectar al LIVE.'; emitUi('connectionError', { message, reason: isOfflineError(error) ? 'offline' : 'error' }); return { connected: false, error: message }; } });
   ipcMain.handle('mara:disconnect-live', () => { disconnectLive(); return { connected: false, sessionState }; });
   ipcMain.handle('mara:set-connection-mode', (_event, mode) => { connectionMode = connectionModes.has(String(mode)) ? String(mode) : 'fallback'; return { ok: true, connectionMode }; });

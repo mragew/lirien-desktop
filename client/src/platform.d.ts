@@ -8,6 +8,8 @@ declare global {
     mobileOverlayUrl?: string;
     overlayRunning?: boolean;
     overlayError?: string;
+    serverState?: "stopped" | "starting" | "ready" | "error";
+    presetState?: "ready" | "error";
     tiktokConnected?: boolean;
     liveConnectionState?: "waiting" | "searching" | "connected" | "offline" | "ended" | "error" | "disconnected";
     eventStreamReady?: boolean;

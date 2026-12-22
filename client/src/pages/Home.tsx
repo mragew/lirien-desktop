@@ -14,6 +14,8 @@ type MaraStatus = {
   overlayRunning?: boolean;
   overlayError?: string;
   tiktokConnected?: boolean;
+  serverState?: "stopped" | "starting" | "ready" | "error";
+  presetState?: "ready" | "error";
   liveConnectionState?: MaraConnectionState;
   eventStreamReady?: boolean;
   liveUsername?: string;
@@ -28,7 +30,7 @@ type GiftRule = { action: string; cards: number; queueMove: number; animation: s
 type GiftOption = { id: string; name: string; icon?: string; diamondCount?: number };
 type LirienSettings = { voice: "local" | "silent"; responseMode: "brief" | "extended"; responseDuration: number; animationIntensity: "soft" | "standard" | "high"; fanClubEnabled: boolean; autoResponse: boolean; eventCooldown: number };
 
-const defaultStatus: MaraStatus = { version: "1.0.4", platform: "Windows", voice: "Motor local preparado", overlayUrl: "http://127.0.0.1:8790/lirien-overlay/index.html", mobileOverlayUrl: "http://127.0.0.1:8790/lirien-overlay/mobile.html", overlayRunning: false, tiktokConnected: false, liveConnectionState: "waiting", eventStreamReady: true, liveUsername: "@mragew.games", connection: "waiting", connectionMode: "server", overlayPort: 8790, sessionState: "idle", preset: "lirien-vertical-1080x1920" };
+const defaultStatus: MaraStatus = { version: "1.0.4", platform: "Windows", voice: "Motor local preparado", overlayUrl: "http://127.0.0.1:8790/lirien-overlay/index.html", mobileOverlayUrl: "http://127.0.0.1:8790/lirien-overlay/mobile.html", overlayRunning: false, serverState: "stopped", presetState: "ready", tiktokConnected: false, liveConnectionState: "waiting", eventStreamReady: true, liveUsername: "@mragew.games", connection: "waiting", connectionMode: "server", overlayPort: 8790, sessionState: "idle", preset: "lirien-vertical-1080x1920" };
 const defaultLirienSettings: LirienSettings = { voice: "local", responseMode: "extended", responseDuration: 12, animationIntensity: "standard", fanClubEnabled: true, autoResponse: true, eventCooldown: 4 };
 
 const giftNameInSpanish = (name: string) => {
@@ -104,6 +106,7 @@ export default function Home() {
       const data = (event.data || {}) as Record<string, any>;
       if (event.type === "connection") { const liveConnectionState = data.connected ? "connected" : "disconnected"; setStatus((previous) => ({ ...previous, tiktokConnected: Boolean(data.connected), liveConnectionState, connection: liveConnectionState, liveUsername: data.username ? `@${String(data.username).replace(/^@/, "")}` : previous.liveUsername })); setOverlayState((previous) => ({ ...previous, connection: liveConnectionState, username: data.username ? `@${String(data.username).replace(/^@/, "")}` : previous.username, roomId: data.roomId ? String(data.roomId) : previous.roomId, timestamp: Date.now() })); setToast(data.connected ? `LIVE conectado: @${data.username}` : "LIVE desconectado. El overlay sigue disponible."); }
       if (event.type === "connectionSearching") { setStatus((previous) => ({ ...previous, liveConnectionState: "searching", connection: "searching" })); setOverlayState((previous) => ({ ...previous, connection: "searching" })); }
+      if (event.type === "serverState") { setStatus((previous) => ({ ...previous, serverState: data.state as MaraStatus["serverState"], preset: data.preset ? String(data.preset) : previous.preset, overlayRunning: data.state === "ready" ? true : previous.overlayRunning })); if (data.error) setToast(String(data.error)); }
       if (event.type === "sessionState") setStatus((previous) => ({ ...previous, sessionState: data.state as MaraStatus["sessionState"], preset: data.preset ? String(data.preset) : previous.preset, overlayRunning: data.overlayRunning == null ? previous.overlayRunning : Boolean(data.overlayRunning) }));
       if (event.type === "connectionError" || event.type === "error") { const liveConnectionState = data.reason === "offline" ? "offline" : "error"; setStatus((previous) => ({ ...previous, tiktokConnected: false, liveConnectionState, connection: liveConnectionState, eventStreamReady: true })); setOverlayState((previous) => ({ ...previous, connection: liveConnectionState, ticker: String(data.message || "No se pudo conectar al LIVE."), timestamp: Date.now() })); setToast(String(data.message || "No se pudo conectar al LIVE.")); }
       if (event.type === "streamEnd") { setStatus((previous) => ({ ...previous, tiktokConnected: false, liveConnectionState: "ended", connection: "ended", eventStreamReady: true })); setToast("LIVE finalizado. El overlay y las pruebas siguen disponibles."); }
@@ -138,7 +141,7 @@ export default function Home() {
 
   return <main className="mara-admin">
     <header className="admin-header"><div className="brand-plate brand-plate-final"><img src="./assets/branding/agew-mark-logo-reference.png" alt="AGEW MARK" /></div><div><h1>{oracleIdentity.publicName} <span>{oracleIdentity.version}</span></h1><p>Centro de control · {oracleIdentity.descriptor}</p></div><div className={`admin-live-pill ${status.liveConnectionState === "connected" ? "connected" : ""}`}><Radio size={14} /> LIVE: {connectionLabel(status.liveConnectionState || "waiting")}</div><button className="admin-icon-button editor-launch-button" onClick={() => { window.location.hash = "#/design-editor"; }}><Sparkles size={16} /> EDITAR OVERLAY</button><button className="admin-icon-button" onClick={openSettings}><Settings size={16} /> CONFIGURACIÓN</button></header>
-    <div className="state-strip"><div className={`state-chip ${status.overlayRunning ? "state-good" : "state-muted"}`}><span /> <b>OVERLAY</b><small>{status.overlayRunning ? "ACTIVO" : "DETENIDO"}</small></div><div className={`state-chip state-live-${status.liveConnectionState || "waiting"}`}><span /> <b>TIKTOK LIVE</b><small>{connectionLabel(status.liveConnectionState || "waiting").toUpperCase()}</small></div><div className={`state-chip ${status.eventStreamReady ? "state-good" : "state-muted"}`}><span /> <b>MOTOR DE EVENTOS</b><small>{status.eventStreamReady ? "LISTO" : "INICIANDO"}</small></div></div>
+    <div className="state-strip"><div className={`state-chip ${status.presetState === "ready" ? "state-good" : "state-muted"}`}><span /> <b>PRESET</b><small>{status.presetState === "ready" ? "LISTO" : "ERROR"}</small></div><div className={`state-chip ${status.serverState === "ready" ? "state-good" : status.serverState === "error" ? "state-live-error" : "state-muted"}`}><span /> <b>SERVIDOR</b><small>{status.serverState === "ready" ? "LISTO" : status.serverState === "starting" ? "INICIANDO" : status.serverState === "error" ? "ERROR" : "DETENIDO"}</small></div><div className={`state-chip ${status.overlayRunning ? "state-good" : "state-muted"}`}><span /> <b>OVERLAY</b><small>{status.overlayRunning ? "ACTIVO" : "DETENIDO"}</small></div><div className={`state-chip state-live-${status.liveConnectionState || "waiting"}`}><span /> <b>TIKTOK LIVE</b><small>{connectionLabel(status.liveConnectionState || "waiting").toUpperCase()}</small></div><div className={`state-chip ${status.eventStreamReady ? "state-good" : "state-muted"}`}><span /> <b>MOTOR DE EVENTOS</b><small>{status.eventStreamReady ? "LISTO" : "INICIANDO"}</small></div></div>
     <div className="admin-layout">
       <aside className="admin-controls">
         <div className="admin-panel-heading"><div><span className="eyebrow">CONTROL ROOM</span><h2>Datos del LIVE</h2></div><Activity size={18} /></div>
@@ -149,8 +152,8 @@ export default function Home() {
         <div className={`admin-status status-${status.liveConnectionState || "waiting"}`}><span /> {connectionLabel(status.liveConnectionState || "waiting")}<small>{status.tiktokConnected ? status.liveUsername : "Overlay independiente"}</small></div>
         <div className="admin-divider" />
         <div className="admin-panel-heading compact"><div><span className="eyebrow">PRESET</span><h2>{oracleIdentity.publicName} Vertical TikTok</h2></div><Zap size={17} /></div>
-        <p className="admin-copy">El preset controla datos, reglas y animaciones. No necesitas mover elementos manualmente.</p>
-        <div className="preset-chip"><Sparkles size={14} /><span>Violeta holográfico<small>1080 × 1920 · responsive</small></span><Check size={15} /></div>
+        <p className="admin-copy">El preset está cargado antes del LIVE y controla la experiencia pública. La administración permanece en este Control Room.</p>
+        <div className="preset-chip"><Sparkles size={14} /><span>Violeta holográfico<small>1080 × 1920 · {status.preset || "lirien-vertical-1080x1920"}</small></span>{status.presetState === "ready" ? <Check size={15} /> : <LoaderCircle size={15} className="spin" />}</div>
         <div className="admin-divider" />
         <div className="admin-panel-heading compact"><div><span className="eyebrow">REGALOS TIKTOK</span><h2>Acciones configurables</h2></div><Sparkles size={16} /></div>
         <p className="admin-copy">Seguidor y taps no son regalos ni generan cartas. Solo los regalos configurados —como Rosita y los demás— activan consultas y lecturas.</p>
@@ -161,7 +164,7 @@ export default function Home() {
         <div className="event-test-grid">{Object.entries(testLabels).map(([kind, label]) => <button key={kind} onClick={() => runTest(kind)}>{label}</button>)}</div>
         <div className="admin-divider" />
         <div className="admin-panel-heading compact"><div><span className="eyebrow">SERVIDOR OVERLAY</span><h2>{status.overlayRunning ? "Activo" : "Detenido"}</h2></div><Eye size={17} /></div>
-        <p className="admin-copy">Esta es la escena que TikTok LIVE Studio cargará como fuente web.</p>{status.overlayError && <div className="admin-status status-error"><span /> {status.overlayError}</div>}
+        <p className="admin-copy">El servidor local prepara la escena que TikTok LIVE Studio cargará como Browser Source o mediante captura de ventana.</p>{status.overlayError && <div className="admin-status status-error"><span /> {status.overlayError}</div>}
         <div className="overlay-url-small"><b>Desktop / LIVE Studio</b>{status.overlayUrl}<b>Vista móvil</b>{status.mobileOverlayUrl || `${status.overlayUrl.replace("/index.html", "")}/mobile.html`}</div>
         <div className="admin-actions"><button className="admin-secondary" onClick={startOverlay}><Play size={14} /> INICIAR</button><button className="admin-secondary" onClick={restartOverlay}><RefreshCw size={14} /> REINICIAR</button></div>
         <div className="admin-actions"><button className="admin-secondary" onClick={copyOverlay}>{copied ? <Check size={14} /> : <Clipboard size={14} />} {copied ? "COPIADA" : "COPIAR URL"}</button><button className="admin-secondary" onClick={openOverlay}><ExternalLink size={14} /> ABRIR</button></div>

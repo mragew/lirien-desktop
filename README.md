@@ -1,14 +1,137 @@
-# MARA — El Oráculo Digital de AGEW MARK
+# LIRIEN — El Oráculo Digital de AGEW MARK
 
-React / Express / tRPC / Drizzle starter, adapted from the Sandbox web-db-user template.
+**Versión pública:** 1.0.4
+**Producto:** LIRIEN Desktop
+**Empresa:** AGEW INDUSTRIES S.A.S.
+**Marca:** AGEW MARK
+**País:** Colombia
 
-- `pnpm dev`: development server; honors `PORT` (default 3000).
-- `pnpm build` / `pnpm start`: build and serve `dist/index.js` and `dist/public/`.
-- `pnpm db:migrate`: apply checked-in migrations. `pnpm db:push`: generate and apply new schema changes.
-- `pnpm check` / `pnpm test`: types and application tests.
+LIRIEN es una aplicación de escritorio para preparar y operar una experiencia interactiva de AGEW MARK durante transmisiones de TikTok LIVE. La aplicación combina un centro administrativo privado, un motor local de eventos, un catálogo de cartas de AGEW MARK, reglas de regalos y un overlay vertical preparado para TikTok LIVE Studio.
 
-Start with the Webdev skill's default-template guide. Platform login, storage, payments and service contracts live in its shared references; read the relevant capability before extending its helper.
+La identidad pública es **LIRIEN — El Oráculo Digital de AGEW MARK**. El nombre histórico del repositorio y algunos nombres técnicos internos continúan usando `MARA` para conservar compatibilidad con la versión 1.0.4.
 
-`server/_core/publicConfig.ts` exposes only named public runtime values. Private keys stay server-side. The platform serves managed `/manus-storage/` assets; the application does not register a second proxy.
+## Qué está implementado
 
-Platform configuration is readable and editable through `webdev.config`. Default settings are initial values, not enforced constraints. The agent may modify the files, commands and configuration or follow the flexible guide for another stack.
+La versión actual incluye la identidad LIRIEN, el lore empresarial vinculado con AGEW MARK y Neferlari, el holograma frontal aprobado y la composición vertical del overlay.
+
+El centro de control permite editar el usuario del LIVE, consultar el estado de conexión, cargar regalos, asociar reglas y ejecutar pruebas de eventos. El overlay público se sirve en una ruta separada y no expone el panel administrativo.
+
+El editor interno vive dentro de la misma aplicación de escritorio en `#/design-editor`. Permite ajustar la visibilidad, posición, tamaño, rotación, opacidad y tono de los elementos del overlay. Los cambios se guardan como configuración local y no obligan a reconstruir el instalador para cada corrección puntual.
+
+El flujo de conexión mantiene tres estados independientes:
+
+| Estado | Función |
+|---|---|
+| `overlayRunning` | Indica si el servidor local del overlay está activo. |
+| `liveConnectionState` | Indica si LIRIEN está esperando, buscando, conectada, offline, finalizada o en error frente a TikTok LIVE. |
+| `eventStreamReady` | Indica si el motor puede recibir eventos reales o ejecutar simulaciones. |
+
+El overlay puede estar activo antes de que exista una transmisión. Los eventos reales dependen de que TikTok tenga un LIVE disponible. Las simulaciones se pueden ejecutar sin un LIVE activo.
+
+## Reglas actuales de interacción
+
+Las reglas locales incluyen seguidores, taps, regalos, cartas, Fan Club, movimiento de fila y respuesta automática. El sistema contempla lecturas de una, dos o tres cartas según la dinámica configurada.
+
+Las cartas se almacenan localmente dentro de `client/src/data/`. El motor de identidad y respuesta se encuentra en `client/src/oracle/`. Las imágenes y recursos aprobados se sirven desde `client/public/assets/`.
+
+## Arquitectura
+
+- **Cliente:** React 19, TypeScript 5.9 y Vite.
+- **Escritorio:** Electron 39.
+- **Proceso principal:** `desktop/main.cjs`.
+- **Preload seguro:** `desktop/preload.cjs`.
+- **Overlay local:** servidor HTTP en `127.0.0.1:8790`.
+- **Conector LIVE:** `tiktok-live-connector` 2.1.0, usado como conector no oficial por username.
+- **Persistencia local:** configuración de regalos y layout del overlay en el directorio `userData` de Electron.
+- **Resolución objetivo:** overlay vertical 9:16 para TikTok LIVE Studio.
+
+## Rutas y endpoints locales
+
+La aplicación expone el overlay en:
+
+```text
+http://127.0.0.1:8790/lirien-overlay/index.html
+```
+
+Los endpoints internos disponibles son:
+
+```text
+GET /api/mara/health
+GET /api/mara/state
+GET /api/mara/layout
+GET /api/mara/test-event?kind=rosita
+```
+
+`/api/mara/state` devuelve la información del LIVE junto con `overlayRunning`, `liveConnectionState` y `eventStreamReady`.
+
+`/api/mara/test-event` permite probar localmente el flujo de chat, follows, taps, regalos y miembros antes de realizar la prueba con un LIVE real. El endpoint solo está disponible en el servidor local de la aplicación.
+
+## Desarrollo y validación
+
+Instala las dependencias con pnpm y ejecuta los comandos desde la raíz del repositorio.
+
+```bash
+pnpm install
+pnpm check
+pnpm build:static
+pnpm desktop:dev
+```
+
+Para construir el instalador de Windows:
+
+```bash
+pnpm desktop:build
+```
+
+Para una validación rápida del proceso Electron:
+
+```bash
+node --check desktop/main.cjs
+git diff --check
+```
+
+El comando `pnpm build:static` puede mostrar una advertencia preexistente de Vite sobre `api/platform/config.js` porque ese script no declara `type="module"`. No afecta la compilación actual.
+
+## Flujo de prueba recomendado
+
+1. Iniciar LIRIEN Desktop.
+2. Confirmar `OVERLAY ACTIVO`.
+3. Confirmar `TIKTOK LIVE: ESPERANDO` cuando no haya transmisión.
+4. Confirmar `MOTOR DE EVENTOS: LISTO`.
+5. Abrir el editor interno y verificar el layout aprobado.
+6. Ejecutar eventos simulados desde `EVENTOS DE PRUEBA`.
+7. Abrir la URL del overlay en una ventana separada.
+8. Cargar la URL como fuente web en TikTok LIVE Studio cuando se realice la prueba de transmisión.
+9. Repetir la prueba con una cuenta que tenga un LIVE activo.
+
+No se solicitan contraseñas ni cookies de TikTok. La primera integración usa el username público del LIVE. El Login Kit u OAuth oficial queda para una fase posterior cuando AGEW MARK disponga de credenciales de TikTok Developer y una redirect URI autorizada.
+
+## Qué falta para cerrar la hoja de ruta
+
+### Paso 5 — LiveConnector en operación real
+
+El adaptador ya normaliza chat, regalos, follows, likes, shares, miembros, espectadores y finalización del stream. También consolida regalos repetidos y mantiene el overlay separado de los errores de conexión.
+
+Falta completar una prueba de aceptación con un LIVE real activo, confirmar los nombres de regalos que entregue la cuenta objetivo y añadir una política de reconexión controlada para cortes de red. El conector usado depende de un protocolo no oficial de TikTok y puede requerir mantenimiento si ese protocolo cambia.
+
+### Paso 6 — Overlay independiente
+
+La arquitectura y la ruta local ya están implementadas. Falta validar la carga final dentro de TikTok LIVE Studio con la resolución y permisos de fuente web que utilice la instalación de producción.
+
+### Paso 7 — Administración y configuración
+
+El editor interno, la configuración de regalos, la persistencia del layout y el panel de configuración de producción ya están disponibles. El panel guarda voz, modo de respuesta, duración, intensidad visual, Fan Club, respuesta automática y enfriamiento entre eventos. La voz real se conectará cuando se integre el módulo TTS. La conexión oficial OAuth no debe simularse.
+
+### Paso 8 — Validación de entrega
+
+Antes de distribuir el instalador faltan las pruebas de aceptación en Windows, una revisión de recuperación cuando TikTok está offline, la comprobación de que no se filtren datos privados en el overlay y la generación del instalador `LIRIEN-Setup-1.0.4.exe` para revisión interna.
+
+## Estado de publicación
+
+El trabajo local todavía no está comprometido ni enviado al repositorio remoto. Los cambios deben revisarse y aprobarse antes de crear un commit o publicar una nueva compilación.
+
+## Propiedad y licencia
+
+Este software, su identidad, código, reglas, recursos, textos, cartas y configuración pertenecen a **AGEW INDUSTRIES S.A.S.**, operando bajo la marca **AGEW MARK**, Colombia.
+
+El uso del repositorio está regulado por el archivo [LICENSE](./LICENSE). No se concede licencia MIT, GPL, AGPL ni una licencia open source por defecto.

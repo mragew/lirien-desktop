@@ -1,11 +1,12 @@
-# Requisitos MARA-ADMIN 1.0.4
+# Requisitos LIRIEN 1.0.4
 
 ## Producto
 
-- Nombre del instalador: `MARA-ADMIN-Setup-1.0.4`.
+- Nombre público: `LIRIEN - El Oráculo Digital de AGEW MARK`.
+- Nombre del instalador: `LIRIEN-Setup-1.0.4`.
 - Aplicación propia de AGEW MARK para Windows.
-- MARA-ADMIN es centro de control y preview; TikTok LIVE Studio recibe solo el overlay.
-- Debe conservar identidad visual AGEW MARK, logo negro con marca blanca y androide holográfica violeta.
+- El centro de control y preview es interno; TikTok LIVE Studio recibe solo el overlay público.
+- Debe conservar identidad visual AGEW MARK, logo negro con marca blanca y holograma frontal de LIRIEN integrado a la paleta violeta.
 
 ## Centro de control
 
@@ -19,12 +20,12 @@
 
 ## Overlay
 
-- Ruta local dedicada `/mara-overlay`.
+- Ruta local pública dedicada `/lirien-overlay`.
 - No debe mostrar botones administrativos ni el panel de configuración.
 - Debe poder cargarse en TikTok LIVE Studio como fuente web.
-- Formato principal vertical 1080×1920 y adaptación horizontal.
-- Contenido: MARA, carta, respuesta, cintas de eventos, Fan Club y últimos seis usuarios.
-- Cuadro debe llamarse `CUADRO DE LECTURAS`.
+- Formato exclusivamente vertical 1080×1920; no existe modo horizontal.
+- Contenido: LIRIEN, carta, respuesta, cintas de eventos, Fan Club y últimos seis usuarios.
+- El módulo de reglas debe llamarse `CUADERNO DE RESONANCIA`.
 - No mostrar `Unirse a la fila` ni exigir renovación periódica.
 
 ## Reglas de LIVE
@@ -36,7 +37,7 @@
 - Corazón coreano: 1 carta y subir 1 posición.
 - Rosquilla: 2 cartas y subir 3 posiciones.
 - Corazón con las manos: 3 cartas y respuesta automática.
-- MARA no pide regalos verbalmente ni garantiza resultados positivos.
+- LIRIEN no pide regalos verbalmente ni garantiza resultados positivos.
 - Respuestas a saludos, dudas, agradecimientos y usuarios que no siguen: amable, clara, serena y profesional.
 
 ## Conexión

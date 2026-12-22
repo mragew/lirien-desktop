@@ -10,6 +10,7 @@ import { loginErrorMessage } from "./const";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import Overlay from "./pages/Overlay";
+import OverlayEditor from "./pages/OverlayEditor";
 
 // NOTE: About pages
 // - When the app has many pages, lazy-load them instead of importing each one above:
@@ -23,6 +24,7 @@ function Router() {
     <WouterRouter hook={useHashLocation}>
       <Switch>
         <Route path={"/"} component={Home} />
+        <Route path={"/design-editor"} component={OverlayEditor} />
         <Route path={"/404"} component={NotFound} />
         {/* Final fallback route */}
         <Route component={NotFound} />

@@ -1,3 +1,5 @@
+import { oracleIdentity } from "./oracle/OracleIdentity";
+
 export type MaraConnectionState = "waiting" | "searching" | "connected" | "offline" | "ended" | "error" | "disconnected";
 
 export type MaraOverlayState = {
@@ -21,13 +23,13 @@ export type MaraOverlayState = {
 };
 
 export const initialMaraOverlayState: MaraOverlayState = {
-  version: "1.0.4",
+  version: oracleIdentity.version,
   connection: "waiting",
   username: "@mragew.games",
   viewerCount: 0,
   chat: [],
   queue: ["@carlosm", "@sofi.yang", "@luisortiz", "@mariana", "@diegom", "@valentina"],
-  ticker: "MARA está lista para recibir el próximo evento del LIVE",
+  ticker: `${oracleIdentity.publicName} está lista para recibir el próximo evento del LIVE`,
   fanTicker: "FAN CLUB · Esperando nuevos miembros",
   activeEvent: "idle",
   activeUser: "@usuario",

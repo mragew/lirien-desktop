@@ -1,0 +1,162 @@
+[
+  {
+    "number": 1,
+    "sourceName": "01 El origen.jpg",
+    "sourceId": "1hxL4rkWejw2D7_cs1dvWFQuDQfDlN3hW",
+    "sourceUrl": "https://drive.google.com/file/d/1hxL4rkWejw2D7_cs1dvWFQuDQfDlN3hW/view?usp=drivesdk",
+    "asset": "assets/cards/01-el-origen.jpg",
+    "bytes": 660893
+  },
+  {
+    "number": 2,
+    "sourceName": "02 La Vision.jpg",
+    "sourceId": "14HvH0GJYdJss69MVIqzXHDzGQtKQJF15",
+    "sourceUrl": "https://drive.google.com/file/d/14HvH0GJYdJss69MVIqzXHDzGQtKQJF15/view?usp=drivesdk",
+    "asset": "assets/cards/02-la-vision.jpg",
+    "bytes": 657555
+  },
+  {
+    "number": 3,
+    "sourceName": "03  la Escencia.jpg",
+    "sourceId": "1PImoMJ_Nqkj9S0iRKKMhRt2ryd2uTCj5",
+    "sourceUrl": "https://drive.google.com/file/d/1PImoMJ_Nqkj9S0iRKKMhRt2ryd2uTCj5/view?usp=drivesdk",
+    "asset": "assets/cards/03-la-esencia.jpg",
+    "bytes": 569488
+  },
+  {
+    "number": 4,
+    "sourceName": "04 - La Voz.jpg",
+    "sourceId": "1DQJXp7ZSAtTnoyiBvifLYl086P-GS2vH",
+    "sourceUrl": "https://drive.google.com/file/d/1DQJXp7ZSAtTnoyiBvifLYl086P-GS2vH/view?usp=drivesdk",
+    "asset": "assets/cards/04-la-voz.jpg",
+    "bytes": 594050
+  },
+  {
+    "number": 5,
+    "sourceName": "05 - El Cliente.jpg",
+    "sourceId": "1Fe_5UhVL9PCk38L-NbiSlOxeAsoM8Zk2",
+    "sourceUrl": "https://drive.google.com/file/d/1Fe_5UhVL9PCk38L-NbiSlOxeAsoM8Zk2/view?usp=drivesdk",
+    "asset": "assets/cards/05-el-cliente.jpg",
+    "bytes": 561310
+  },
+  {
+    "number": 6,
+    "sourceName": "06 - El Camino.jpg",
+    "sourceId": "1zCEryOkLDsDylaL-R88bInSwIq52l0x2",
+    "sourceUrl": "https://drive.google.com/file/d/1zCEryOkLDsDylaL-R88bInSwIq52l0x2/view?usp=drivesdk",
+    "asset": "assets/cards/06-el-camino.jpg",
+    "bytes": 923741
+  },
+  {
+    "number": 7,
+    "sourceName": "07 - La Presencia.jpg",
+    "sourceId": "1EVOx6TDyUYJ2rs9ATfuY8l-jMB9BcI6H",
+    "sourceUrl": "https://drive.google.com/file/d/1EVOx6TDyUYJ2rs9ATfuY8l-jMB9BcI6H/view?usp=drivesdk",
+    "asset": "assets/cards/07-la-presencia.jpg",
+    "bytes": 796236
+  },
+  {
+    "number": 8,
+    "sourceName": "08 - La conexion.jpg",
+    "sourceId": "19wVFpiLxnH5cOWAvIJhCXxReEo2M_3bE",
+    "sourceUrl": "https://drive.google.com/file/d/19wVFpiLxnH5cOWAvIJhCXxReEo2M_3bE/view?usp=drivesdk",
+    "asset": "assets/cards/08-la-conexion.jpg",
+    "bytes": 607534
+  },
+  {
+    "number": 9,
+    "sourceName": "09 - La Comunidad.jpg",
+    "sourceId": "1pXwnDm6BfiDVLsPenGFAWwoVUEv_QpA_",
+    "sourceUrl": "https://drive.google.com/file/d/1pXwnDm6BfiDVLsPenGFAWwoVUEv_QpA_/view?usp=drivesdk",
+    "asset": "assets/cards/09-la-comunidad.jpg",
+    "bytes": 624421
+  },
+  {
+    "number": 10,
+    "sourceName": "10 - La Señal.jpg",
+    "sourceId": "1b6OG5gKJinSVcvognTWzGoeyCOsT1rzI",
+    "sourceUrl": "https://drive.google.com/file/d/1b6OG5gKJinSVcvognTWzGoeyCOsT1rzI/view?usp=drivesdk",
+    "asset": "assets/cards/10-la-se-al.jpg",
+    "bytes": 810884
+  },
+  {
+    "number": 11,
+    "sourceName": "11 - la forma.jpg",
+    "sourceId": "1ySJvX5dLa8qsN1i8yHxBvl0n9LtjMTCp",
+    "sourceUrl": "https://drive.google.com/file/d/1ySJvX5dLa8qsN1i8yHxBvl0n9LtjMTCp/view?usp=drivesdk",
+    "asset": "assets/cards/11-la-forma.jpg",
+    "bytes": 779520
+  },
+  {
+    "number": 12,
+    "sourceName": "12 - la materia.jpg",
+    "sourceId": "14IKFSRb7vVNiSTuMxCUn55DqdwIZ760K",
+    "sourceUrl": "https://drive.google.com/file/d/14IKFSRb7vVNiSTuMxCUn55DqdwIZ760K/view?usp=drivesdk",
+    "asset": "assets/cards/12-la-materia.jpg",
+    "bytes": 634774
+  },
+  {
+    "number": 13,
+    "sourceName": "13 - La Experiencia.jpg",
+    "sourceId": "1OWO5D5dIqv0_caI_o05FffkITOrahZsu",
+    "sourceUrl": "https://drive.google.com/file/d/1OWO5D5dIqv0_caI_o05FffkITOrahZsu/view?usp=drivesdk",
+    "asset": "assets/cards/13-la-experiencia.jpg",
+    "bytes": 787944
+  },
+  {
+    "number": 14,
+    "sourceName": "14 - El Detalle.jpg",
+    "sourceId": "1eZu8p9ablmRruukExQZ0bvpWIGc6ldiG",
+    "sourceUrl": "https://drive.google.com/file/d/1eZu8p9ablmRruukExQZ0bvpWIGc6ldiG/view?usp=drivesdk",
+    "asset": "assets/cards/14-el-detalle.jpg",
+    "bytes": 612391
+  },
+  {
+    "number": 15,
+    "sourceName": "15 - La Huella.jpg",
+    "sourceId": "1xFn7T0lR3Niihx5kv_iXj9n1dOTYkU8q",
+    "sourceUrl": "https://drive.google.com/file/d/1xFn7T0lR3Niihx5kv_iXj9n1dOTYkU8q/view?usp=drivesdk",
+    "asset": "assets/cards/15-la-huella.jpg",
+    "bytes": 683070
+  },
+  {
+    "number": 16,
+    "sourceName": "16 - El Impulso.jpg",
+    "sourceId": "1xzW3EXGMU42AtXCgfvWosMHRGYUox2MD",
+    "sourceUrl": "https://drive.google.com/file/d/1xzW3EXGMU42AtXCgfvWosMHRGYUox2MD/view?usp=drivesdk",
+    "asset": "assets/cards/16-el-impulso.jpg",
+    "bytes": 717933
+  },
+  {
+    "number": 17,
+    "sourceName": "17 - El Riesgo.jpg",
+    "sourceId": "16IPKKyrLal9mWCmHCw1CQ3_znI0_qac6",
+    "sourceUrl": "https://drive.google.com/file/d/16IPKKyrLal9mWCmHCw1CQ3_znI0_qac6/view?usp=drivesdk",
+    "asset": "assets/cards/17-el-riesgo.jpg",
+    "bytes": 794188
+  },
+  {
+    "number": 18,
+    "sourceName": "18 - La oportunidad.jpg",
+    "sourceId": "19o9v8bBYzxxIRWtax4tQnh-ARJ1ya5Kq",
+    "sourceUrl": "https://drive.google.com/file/d/19o9v8bBYzxxIRWtax4tQnh-ARJ1ya5Kq/view?usp=drivesdk",
+    "asset": "assets/cards/18-la-oportunidad.jpg",
+    "bytes": 768927
+  },
+  {
+    "number": 19,
+    "sourceName": "19 - La Expansion.jpg",
+    "sourceId": "1X8pl18krjz1qsPSV5WGytBrqkAC7qPTW",
+    "sourceUrl": "https://drive.google.com/file/d/1X8pl18krjz1qsPSV5WGytBrqkAC7qPTW/view?usp=drivesdk",
+    "asset": "assets/cards/19-la-expansion.jpg",
+    "bytes": 780060
+  },
+  {
+    "number": 20,
+    "sourceName": "20 - El Reconocimiento.jpg",
+    "sourceId": "1fmkIB3dI7VSsfJPryqfTrkoAcIESFQVz",
+    "sourceUrl": "https://drive.google.com/file/d/1fmkIB3dI7VSsfJPryqfTrkoAcIESFQVz/view?usp=drivesdk",
+    "asset": "assets/cards/20-el-reconocimiento.jpg",
+    "bytes": 844923
+  }
+]

@@ -1,0 +1,1637 @@
+[
+  {
+    "id": "01-el-origen",
+    "number": 1,
+    "name": "El Origen",
+    "image": "/assets/cards/01-el-origen.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "raíces, propósito, comienzo y motivación.",
+    "representation": "Esta carta representa aquello que inició el proceso: una idea, una necesidad, una persona, una decisión o un sueño. Invita a revisar si el camino actual todavía está conectado con la razón original por la que se comenzó.",
+    "domains": {
+      "personal": "volver a los valores iniciales y recordar qué se quería construir.",
+      "business": "revisar la misión, el producto inicial y la razón por la cual nació el proyecto.",
+      "relationships": "observar cómo comenzó el vínculo y qué intención existía al principio."
+    },
+    "warning": "quedarse atrapado en el pasado o idealizar los comienzos.",
+    "baseAdvice": "Regresa al origen, no para vivir allí, sino para recordar qué dirección tenía tu camino.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Regresa al origen, no para vivir allí, sino para recordar qué dirección tenía tu camino."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, volver a los valores iniciales y recordar qué se quería construir."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, revisar la misión, el producto inicial y la razón por la cual nació el proyecto."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, observar cómo comenzó el vínculo y qué intención existía al principio."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa raíces como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con raíces y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: quedarse atrapado en el pasado o idealizar los comienzos."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con raíces?"
+      }
+    ],
+    "keywords": [
+      "raíces",
+      "propósito",
+      "comienzo y motivación. esta carta representa aquello que inició el proceso: una idea",
+      "una necesidad",
+      "una persona",
+      "una decisión o un sueño. invita a revisar si el camino actual todavía está conectado con la razón original por la que se comenzó."
+    ],
+    "roles": [
+      "origin",
+      "foundation"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "02-la-vision",
+    "number": 2,
+    "name": "La Visión",
+    "image": "/assets/cards/02-la-vision.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "perspectiva, imaginación, futuro y capacidad de ver posibilidades.",
+    "representation": "La Visión representa la imagen mental que una persona tiene de lo que quiere alcanzar. Habla de sueños, objetivos y capacidad de mirar más allá de la situación actual.",
+    "domains": {
+      "personal": "definir con mayor claridad qué tipo de vida se desea construir.",
+      "business": "convertir una idea amplia en una dirección concreta y comunicable.",
+      "relationships": "hablar honestamente sobre lo que cada persona espera del futuro."
+    },
+    "warning": "soñar mucho sin crear pasos reales o perseguir una visión que pertenece a otra persona.",
+    "baseAdvice": "Una visión inspira, pero necesita una decisión concreta para comenzar a existir.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Una visión inspira, pero necesita una decisión concreta para comenzar a existir."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, definir con mayor claridad qué tipo de vida se desea construir."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, convertir una idea amplia en una dirección concreta y comunicable."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, hablar honestamente sobre lo que cada persona espera del futuro."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa perspectiva como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con perspectiva y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: soñar mucho sin crear pasos reales o perseguir una visión que pertenece a otra persona."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con perspectiva?"
+      }
+    ],
+    "keywords": [
+      "perspectiva",
+      "imaginación",
+      "futuro y capacidad de ver posibilidades. la visión representa la imagen mental que una persona tiene de lo que quiere alcanzar. habla de sueños",
+      "objetivos y capacidad de mirar más allá de la situación actual."
+    ],
+    "roles": [
+      "vision",
+      "direction"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "03-la-esencia",
+    "number": 3,
+    "name": "La Esencia",
+    "image": "/assets/cards/03-la-esencia.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "identidad, autenticidad, naturaleza y verdad personal.",
+    "representation": "La Esencia muestra lo que permanece cuando se eliminan las apariencias, las expectativas externas y el ruido. Invita a reconocer qué quiere realmente la persona.",
+    "domains": {
+      "personal": "actuar desde los propios valores y no desde la necesidad de aprobación.",
+      "business": "definir qué hace diferente al proyecto y qué no debería perderse durante el crecimiento.",
+      "relationships": "mostrarse con honestidad en lugar de representar un personaje."
+    },
+    "warning": "confundir autenticidad con negarse a evolucionar.",
+    "baseAdvice": "No necesitas parecerte a otros para tener valor; necesitas reconocer qué parte de ti no debe desaparecer.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "No necesitas parecerte a otros para tener valor; necesitas reconocer qué parte de ti no debe desaparecer."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, actuar desde los propios valores y no desde la necesidad de aprobación."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, definir qué hace diferente al proyecto y qué no debería perderse durante el crecimiento."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, mostrarse con honestidad en lugar de representar un personaje."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa identidad como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con identidad y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: confundir autenticidad con negarse a evolucionar."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con identidad?"
+      }
+    ],
+    "keywords": [
+      "identidad",
+      "autenticidad",
+      "naturaleza y verdad personal. la esencia muestra lo que permanece cuando se eliminan las apariencias",
+      "las expectativas externas y el ruido. invita a reconocer qué quiere realmente la persona."
+    ],
+    "roles": [
+      "identity",
+      "essence"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "04-la-voz",
+    "number": 4,
+    "name": "La Voz",
+    "image": "/assets/cards/04-la-voz.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "comunicación, expresión, opinión y verdad que necesita ser escuchada.",
+    "representation": "La Voz representa aquello que la persona quiere decir, pero quizá ha callado por miedo, duda o presión. También habla de la manera en que se comunica un mensaje.",
+    "domains": {
+      "personal": "expresar necesidades, límites o emociones con claridad.",
+      "business": "comunicar mejor una propuesta, marca o idea.",
+      "relationships": "hablar antes de que el silencio se convierta en resentimiento."
+    },
+    "warning": "hablar impulsivamente, buscar aprobación o no escuchar las voces de los demás.",
+    "baseAdvice": "Tu mensaje necesita claridad, pero también necesita ser escuchado con responsabilidad.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Tu mensaje necesita claridad, pero también necesita ser escuchado con responsabilidad."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, expresar necesidades, límites o emociones con claridad."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, comunicar mejor una propuesta, marca o idea."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, hablar antes de que el silencio se convierta en resentimiento."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa comunicación como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con comunicación y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: hablar impulsivamente, buscar aprobación o no escuchar las voces de los demás."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con comunicación?"
+      }
+    ],
+    "keywords": [
+      "comunicación",
+      "expresión",
+      "opinión y verdad que necesita ser escuchada. la voz representa aquello que la persona quiere decir",
+      "pero quizá ha callado por miedo",
+      "duda o presión. también habla de la manera en que se comunica un mensaje."
+    ],
+    "roles": [
+      "communication",
+      "expression"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "05-el-cliente",
+    "number": 5,
+    "name": "El Cliente",
+    "image": "/assets/cards/05-el-cliente.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "servicio, necesidad, audiencia, intercambio y valor entregado.",
+    "representation": "Esta carta se relaciona directamente con las personas a quienes se sirve. Representa comprender qué necesita el otro y cómo una idea puede convertirse en una experiencia útil.",
+    "domains": {
+      "personal": "observar si se está buscando aprobación o construyendo valor real.",
+      "business": "escuchar al público, mejorar la oferta y entender el problema que se quiere resolver.",
+      "relationships": "recordar que un vínculo sano no consiste en complacer siempre, sino en reconocer las necesidades de ambas partes."
+    },
+    "warning": "tratar de agradar a todo el mundo o medir el propio valor únicamente por la respuesta externa.",
+    "baseAdvice": "Antes de ofrecer una respuesta, comprende la necesidad real de quien tienes enfrente.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Antes de ofrecer una respuesta, comprende la necesidad real de quien tienes enfrente."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, observar si se está buscando aprobación o construyendo valor real."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, escuchar al público, mejorar la oferta y entender el problema que se quiere resolver."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, recordar que un vínculo sano no consiste en complacer siempre, sino en reconocer las necesidades de ambas partes."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa servicio como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con servicio y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: tratar de agradar a todo el mundo o medir el propio valor únicamente por la respuesta externa."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con servicio?"
+      }
+    ],
+    "keywords": [
+      "servicio",
+      "necesidad",
+      "audiencia",
+      "intercambio y valor entregado. esta carta se relaciona directamente con las personas a quienes se sirve. representa comprender qué necesita el otro y cómo una idea puede convertirse en una experiencia útil."
+    ],
+    "roles": [
+      "client",
+      "value"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "06-el-camino",
+    "number": 6,
+    "name": "El Camino",
+    "image": "/assets/cards/06-el-camino.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "proceso, dirección, avance y aprendizaje progresivo.",
+    "representation": "El Camino representa el recorrido, no solo el destino. Indica que una situación requiere etapas y que cada decisión puede cambiar la dirección.",
+    "domains": {
+      "personal": "aceptar que mejorar es un proceso irregular.",
+      "business": "organizar prioridades y avanzar paso a paso.",
+      "relationships": "comprender que la confianza se construye mediante acciones repetidas."
+    },
+    "warning": "avanzar sin dirección, compararse con otros o abandonar demasiado pronto.",
+    "baseAdvice": "No necesitas conocer todo el recorrido; necesitas reconocer cuál es el siguiente paso.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "No necesitas conocer todo el recorrido; necesitas reconocer cuál es el siguiente paso."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, aceptar que mejorar es un proceso irregular."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, organizar prioridades y avanzar paso a paso."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, comprender que la confianza se construye mediante acciones repetidas."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa proceso como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con proceso y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: avanzar sin dirección, compararse con otros o abandonar demasiado pronto."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con proceso?"
+      }
+    ],
+    "keywords": [
+      "proceso",
+      "dirección",
+      "avance y aprendizaje progresivo. el camino representa el recorrido",
+      "no solo el destino. indica que una situación requiere etapas y que cada decisión puede cambiar la dirección."
+    ],
+    "roles": [
+      "process",
+      "progress"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "07-la-presencia",
+    "number": 7,
+    "name": "La Presencia",
+    "image": "/assets/cards/07-la-presencia.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "atención, influencia, energía personal y capacidad de estar realmente en el momento.",
+    "representation": "La Presencia habla de cómo una persona ocupa un espacio y cómo es percibida por los demás. También representa atención plena y conexión con la situación actual.",
+    "domains": {
+      "personal": "dejar de vivir únicamente en el pasado o en la preocupación por el futuro.",
+      "business": "fortalecer la presencia pública, la marca y la forma de comunicar.",
+      "relationships": "estar disponible de verdad, no solo responder automáticamente."
+    },
+    "warning": "buscar llamar la atención constantemente o depender de la validación externa.",
+    "baseAdvice": "Tu presencia se vuelve poderosa cuando deja de intentar demostrar y empieza a conectar.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Tu presencia se vuelve poderosa cuando deja de intentar demostrar y empieza a conectar."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, dejar de vivir únicamente en el pasado o en la preocupación por el futuro."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, fortalecer la presencia pública, la marca y la forma de comunicar."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, estar disponible de verdad, no solo responder automáticamente."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa atención como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con atención y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: buscar llamar la atención constantemente o depender de la validación externa."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con atención?"
+      }
+    ],
+    "keywords": [
+      "atención",
+      "influencia",
+      "energía personal y capacidad de estar realmente en el momento. la presencia habla de cómo una persona ocupa un espacio y cómo es percibida por los demás. también representa atención plena y conexión con la situación actual."
+    ],
+    "roles": [
+      "presence",
+      "visibility"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "08-la-conexion",
+    "number": 8,
+    "name": "La Conexión",
+    "image": "/assets/cards/08-la-conexion.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "vínculo, comunicación, sincronía y relación entre personas o ideas.",
+    "representation": "La Conexión representa la posibilidad de unir elementos que estaban separados. Puede referirse a una relación, una colaboración, una comunidad o una idea que empieza a tomar forma.",
+    "domains": {
+      "personal": "permitir ayuda y reconocer que no todo debe hacerse en soledad.",
+      "business": "crear alianzas, redes y colaboraciones útiles.",
+      "relationships": "buscar comunicación auténtica y reciprocidad."
+    },
+    "warning": "depender demasiado de alguien o confundir conexión con necesidad.",
+    "baseAdvice": "Una conexión saludable no te quita identidad; amplía tu capacidad de avanzar.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Una conexión saludable no te quita identidad; amplía tu capacidad de avanzar."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, permitir ayuda y reconocer que no todo debe hacerse en soledad."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, crear alianzas, redes y colaboraciones útiles."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, buscar comunicación auténtica y reciprocidad."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa vínculo como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con vínculo y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: depender demasiado de alguien o confundir conexión con necesidad."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con vínculo?"
+      }
+    ],
+    "keywords": [
+      "vínculo",
+      "comunicación",
+      "sincronía y relación entre personas o ideas. la conexión representa la posibilidad de unir elementos que estaban separados. puede referirse a una relación",
+      "una colaboración",
+      "una comunidad o una idea que empieza a tomar forma."
+    ],
+    "roles": [
+      "connection",
+      "collaboration"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "09-la-comunidad",
+    "number": 9,
+    "name": "La Comunidad",
+    "image": "/assets/cards/09-la-comunidad.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "pertenencia, colaboración, apoyo y crecimiento colectivo.",
+    "representation": "La Comunidad representa a las personas que comparten intereses, objetivos o valores. En LIRIEN puede estar relacionada con seguidores, clientes, Fan Club y participantes del LIVE.",
+    "domains": {
+      "personal": "permitir que otros acompañen el proceso.",
+      "business": "crear una audiencia que participe y no solamente observe.",
+      "relationships": "valorar los vínculos que ofrecen apoyo sin controlar."
+    },
+    "warning": "perder la individualidad por encajar o depender de la opinión del grupo.",
+    "baseAdvice": "Una comunidad fuerte no se construye solo con números, sino con confianza y participación.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Una comunidad fuerte no se construye solo con números, sino con confianza y participación."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, permitir que otros acompañen el proceso."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, crear una audiencia que participe y no solamente observe."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, valorar los vínculos que ofrecen apoyo sin controlar."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa pertenencia como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con pertenencia y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: perder la individualidad por encajar o depender de la opinión del grupo."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con pertenencia?"
+      }
+    ],
+    "keywords": [
+      "pertenencia",
+      "colaboración",
+      "apoyo y crecimiento colectivo. la comunidad representa a las personas que comparten intereses",
+      "objetivos o valores. en lirien puede estar relacionada con seguidores",
+      "clientes",
+      "fan club y participantes del live."
+    ],
+    "roles": [
+      "community",
+      "belonging"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "10-la-senal",
+    "number": 10,
+    "name": "La Señal",
+    "image": "/assets/cards/10-la-senal.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "indicio, oportunidad, mensaje y momento de atención.",
+    "representation": "La Señal representa algo que merece ser observado: una coincidencia, una respuesta, una conversación, un cambio o una sensación persistente. No significa que todo sea una señal absoluta; invita a analizar.",
+    "domains": {
+      "personal": "prestar atención a patrones que se repiten.",
+      "business": "identificar cambios en el público, el mercado o la respuesta de la audiencia.",
+      "relationships": "notar comportamientos y conversaciones que revelan algo importante."
+    },
+    "warning": "interpretar cualquier detalle como una confirmación o ignorar la realidad por seguir una ilusión.",
+    "baseAdvice": "La señal orienta, pero necesita análisis antes de convertirse en decisión.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "La señal orienta, pero necesita análisis antes de convertirse en decisión."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, prestar atención a patrones que se repiten."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, identificar cambios en el público, el mercado o la respuesta de la audiencia."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, notar comportamientos y conversaciones que revelan algo importante."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa indicio como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con indicio y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: interpretar cualquier detalle como una confirmación o ignorar la realidad por seguir una ilusión."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con indicio?"
+      }
+    ],
+    "keywords": [
+      "indicio",
+      "oportunidad",
+      "mensaje y momento de atención. la señal representa algo que merece ser observado: una coincidencia",
+      "una respuesta",
+      "una conversación",
+      "un cambio o una sensación persistente. no significa que todo sea una señal absoluta; invita a analizar."
+    ],
+    "roles": [
+      "signal",
+      "attention"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "11-la-forma",
+    "number": 11,
+    "name": "La Forma",
+    "image": "/assets/cards/11-la-forma.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "estructura, método, presentación y manera de organizar algo.",
+    "representation": "La Forma habla de cómo una idea se convierte en una experiencia visible. No basta con tener contenido; también importa cómo se presenta, se organiza y se transmite.",
+    "domains": {
+      "personal": "crear hábitos y límites que sostengan los objetivos.",
+      "business": "mejorar procesos, diseño, presentación y coherencia de marca.",
+      "relationships": "encontrar una manera más clara y respetuosa de comunicarse."
+    },
+    "warning": "preocuparse demasiado por la apariencia y olvidar el contenido.",
+    "baseAdvice": "La forma debe ayudar a expresar la esencia, no reemplazarla.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "La forma debe ayudar a expresar la esencia, no reemplazarla."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, crear hábitos y límites que sostengan los objetivos."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, mejorar procesos, diseño, presentación y coherencia de marca."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, encontrar una manera más clara y respetuosa de comunicarse."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa estructura como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con estructura y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: preocuparse demasiado por la apariencia y olvidar el contenido."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con estructura?"
+      }
+    ],
+    "keywords": [
+      "estructura",
+      "método",
+      "presentación y manera de organizar algo. la forma habla de cómo una idea se convierte en una experiencia visible. no basta con tener contenido; también importa cómo se presenta",
+      "se organiza y se transmite."
+    ],
+    "roles": [
+      "form",
+      "structure"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "12-la-materia",
+    "number": 12,
+    "name": "La Materia",
+    "image": "/assets/cards/12-la-materia.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "recursos, cuerpo, dinero, herramientas y realidad concreta.",
+    "representation": "La Materia representa todo lo que permite convertir una intención en algo real. Puede referirse a dinero, tiempo, energía, infraestructura, salud o recursos disponibles.",
+    "domains": {
+      "personal": "cuidar el cuerpo, el descanso y la energía.",
+      "business": "revisar presupuesto, herramientas y capacidad real de ejecución.",
+      "relationships": "observar cómo las circunstancias prácticas afectan el vínculo."
+    },
+    "warning": "creer que solo lo material resolverá un problema emocional o ignorar las limitaciones concretas.",
+    "baseAdvice": "Una intención necesita recursos; ordenar la materia también es una forma de avanzar.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Una intención necesita recursos; ordenar la materia también es una forma de avanzar."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, cuidar el cuerpo, el descanso y la energía."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, revisar presupuesto, herramientas y capacidad real de ejecución."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, observar cómo las circunstancias prácticas afectan el vínculo."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa recursos como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con recursos y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: creer que solo lo material resolverá un problema emocional o ignorar las limitaciones concretas."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con recursos?"
+      }
+    ],
+    "keywords": [
+      "recursos",
+      "cuerpo",
+      "dinero",
+      "herramientas y realidad concreta. la materia representa todo lo que permite convertir una intención en algo real. puede referirse a dinero",
+      "tiempo",
+      "energía",
+      "infraestructura",
+      "salud o recursos disponibles."
+    ],
+    "roles": [
+      "matter",
+      "resources"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "13-la-experiencia",
+    "number": 13,
+    "name": "La Experiencia",
+    "image": "/assets/cards/13-la-experiencia.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "aprendizaje, práctica, memoria y conocimiento obtenido al vivir.",
+    "representation": "La Experiencia representa lo aprendido a través de los errores, los intentos y los resultados. No indica que todo lo vivido haya sido positivo, sino que puede convertirse en conocimiento.",
+    "domains": {
+      "personal": "utilizar el pasado como aprendizaje y no como condena.",
+      "business": "aprovechar datos, pruebas y errores para mejorar.",
+      "relationships": "reconocer patrones sin repetirlos automáticamente."
+    },
+    "warning": "dejar que una mala experiencia defina todas las experiencias futuras.",
+    "baseAdvice": "Lo vivido no puede cambiarse, pero sí puede convertirse en criterio.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Lo vivido no puede cambiarse, pero sí puede convertirse en criterio."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, utilizar el pasado como aprendizaje y no como condena."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, aprovechar datos, pruebas y errores para mejorar."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, reconocer patrones sin repetirlos automáticamente."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa aprendizaje como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con aprendizaje y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: dejar que una mala experiencia defina todas las experiencias futuras."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con aprendizaje?"
+      }
+    ],
+    "keywords": [
+      "aprendizaje",
+      "práctica",
+      "memoria y conocimiento obtenido al vivir. la experiencia representa lo aprendido a través de los errores",
+      "los intentos y los resultados. no indica que todo lo vivido haya sido positivo",
+      "sino que puede convertirse en conocimiento."
+    ],
+    "roles": [
+      "experience",
+      "learning"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "14-el-detalle",
+    "number": 14,
+    "name": "El Detalle",
+    "image": "/assets/cards/14-el-detalle.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "precisión, cuidado, observación y elemento pequeño que cambia el resultado.",
+    "representation": "El Detalle invita a revisar aquello que se está pasando por alto. A veces una decisión importante depende de una conversación, una cifra, una palabra o una acción aparentemente pequeña.",
+    "domains": {
+      "personal": "observar hábitos cotidianos.",
+      "business": "revisar calidad, errores, presentación y experiencia del cliente.",
+      "relationships": "valorar gestos pequeños y conversaciones que suelen ignorarse."
+    },
+    "warning": "caer en perfeccionismo o perder la visión general por revisar demasiado.",
+    "baseAdvice": "Lo pequeño no siempre es secundario; algunas transformaciones comienzan en un detalle.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Lo pequeño no siempre es secundario; algunas transformaciones comienzan en un detalle."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, observar hábitos cotidianos."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, revisar calidad, errores, presentación y experiencia del cliente."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, valorar gestos pequeños y conversaciones que suelen ignorarse."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa precisión como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con precisión y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: caer en perfeccionismo o perder la visión general por revisar demasiado."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con precisión?"
+      }
+    ],
+    "keywords": [
+      "precisión",
+      "cuidado",
+      "observación y elemento pequeño que cambia el resultado. el detalle invita a revisar aquello que se está pasando por alto. a veces una decisión importante depende de una conversación",
+      "una cifra",
+      "una palabra o una acción aparentemente pequeña."
+    ],
+    "roles": [
+      "detail",
+      "precision"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "15-la-huella",
+    "number": 15,
+    "name": "La Huella",
+    "image": "/assets/cards/15-la-huella.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "legado, impacto, reputación y aquello que permanece después de una acción.",
+    "representation": "La Huella representa la marca que una persona deja en los demás y en los proyectos que construye. También habla de reputación y consecuencias a largo plazo.",
+    "domains": {
+      "personal": "preguntarse qué tipo de recuerdo se quiere dejar.",
+      "business": "construir una marca reconocible y coherente.",
+      "relationships": "observar cómo las acciones afectan a los demás."
+    },
+    "warning": "obsesionarse con la imagen pública o vivir intentando controlar cómo se será recordado.",
+    "baseAdvice": "Tu huella no se construye con una sola acción, sino con la repetición de lo que haces.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Tu huella no se construye con una sola acción, sino con la repetición de lo que haces."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, preguntarse qué tipo de recuerdo se quiere dejar."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, construir una marca reconocible y coherente."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, observar cómo las acciones afectan a los demás."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa legado como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con legado y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: obsesionarse con la imagen pública o vivir intentando controlar cómo se será recordado."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con legado?"
+      }
+    ],
+    "keywords": [
+      "legado",
+      "impacto",
+      "reputación y aquello que permanece después de una acción. la huella representa la marca que una persona deja en los demás y en los proyectos que construye. también habla de reputación y consecuencias a largo plazo."
+    ],
+    "roles": [
+      "legacy",
+      "impact"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "16-el-impulso",
+    "number": 16,
+    "name": "El Impulso",
+    "image": "/assets/cards/16-el-impulso.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "energía, iniciativa, motivación y comienzo rápido.",
+    "representation": "El Impulso representa la fuerza inicial que permite actuar. Puede ser una idea, una emoción o una oportunidad que mueve a la persona.",
+    "domains": {
+      "personal": "aprovechar la motivación para iniciar un hábito o tomar una decisión.",
+      "business": "lanzar una propuesta, publicar, probar o comenzar un proyecto.",
+      "relationships": "expresar algo importante y dejar de esperar indefinidamente."
+    },
+    "warning": "actuar sin planificación o confundir emoción momentánea con dirección.",
+    "baseAdvice": "Usa el impulso para comenzar, pero construye disciplina para continuar.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Usa el impulso para comenzar, pero construye disciplina para continuar."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, aprovechar la motivación para iniciar un hábito o tomar una decisión."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, lanzar una propuesta, publicar, probar o comenzar un proyecto."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, expresar algo importante y dejar de esperar indefinidamente."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa energía como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con energía y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: actuar sin planificación o confundir emoción momentánea con dirección."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con energía?"
+      }
+    ],
+    "keywords": [
+      "energía",
+      "iniciativa",
+      "motivación y comienzo rápido. el impulso representa la fuerza inicial que permite actuar. puede ser una idea",
+      "una emoción o una oportunidad que mueve a la persona."
+    ],
+    "roles": [
+      "impulse",
+      "initiative"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "17-el-riesgo",
+    "number": 17,
+    "name": "El Riesgo",
+    "image": "/assets/cards/17-el-riesgo.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "incertidumbre, valentía, exposición y posibilidad de pérdida o aprendizaje.",
+    "representation": "El Riesgo aparece cuando no existe garantía completa. No significa que la decisión sea mala, sino que requiere evaluar qué se puede ganar, qué se puede perder y qué se está dispuesto a asumir.",
+    "domains": {
+      "personal": "salir de una zona conocida con preparación.",
+      "business": "invertir, cambiar de estrategia o mostrar una idea sin tener control total del resultado.",
+      "relationships": "abrirse emocionalmente o establecer una conversación difícil."
+    },
+    "warning": "arriesgar por impulso, presión o desesperación.",
+    "baseAdvice": "El valor no consiste en ignorar el riesgo, sino en comprenderlo antes de decidir.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "El valor no consiste en ignorar el riesgo, sino en comprenderlo antes de decidir."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, salir de una zona conocida con preparación."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, invertir, cambiar de estrategia o mostrar una idea sin tener control total del resultado."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, abrirse emocionalmente o establecer una conversación difícil."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa incertidumbre como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con incertidumbre y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: arriesgar por impulso, presión o desesperación."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con incertidumbre?"
+      }
+    ],
+    "keywords": [
+      "incertidumbre",
+      "valentía",
+      "exposición y posibilidad de pérdida o aprendizaje. el riesgo aparece cuando no existe garantía completa. no significa que la decisión sea mala",
+      "sino que requiere evaluar qué se puede ganar",
+      "qué se puede perder y qué se está dispuesto a asumir."
+    ],
+    "roles": [
+      "risk",
+      "uncertainty"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "18-la-oportunidad",
+    "number": 18,
+    "name": "La Oportunidad",
+    "image": "/assets/cards/18-la-oportunidad.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "posibilidad, apertura, alternativa y momento aprovechable.",
+    "representation": "La Oportunidad representa una puerta que puede abrirse, pero no garantiza que el resultado aparezca por sí solo. Requiere preparación, elección y acción.",
+    "domains": {
+      "personal": "aceptar una experiencia que puede ampliar capacidades.",
+      "business": "aprovechar una colaboración, una audiencia, un cliente o un momento de exposición.",
+      "relationships": "permitir una conversación o un nuevo comienzo sin forzar a la otra persona."
+    },
+    "warning": "esperar una oportunidad perfecta o aceptar cualquier cosa por miedo a perderla.",
+    "baseAdvice": "Una oportunidad se vuelve real cuando tus decisiones están preparadas para sostenerla.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Una oportunidad se vuelve real cuando tus decisiones están preparadas para sostenerla."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, aceptar una experiencia que puede ampliar capacidades."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, aprovechar una colaboración, una audiencia, un cliente o un momento de exposición."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, permitir una conversación o un nuevo comienzo sin forzar a la otra persona."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa posibilidad como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con posibilidad y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: esperar una oportunidad perfecta o aceptar cualquier cosa por miedo a perderla."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con posibilidad?"
+      }
+    ],
+    "keywords": [
+      "posibilidad",
+      "apertura",
+      "alternativa y momento aprovechable. la oportunidad representa una puerta que puede abrirse",
+      "pero no garantiza que el resultado aparezca por sí solo. requiere preparación",
+      "elección y acción."
+    ],
+    "roles": [
+      "opportunity",
+      "opening"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "19-la-expansion",
+    "number": 19,
+    "name": "La Expansión",
+    "image": "/assets/cards/19-la-expansion.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "crecimiento, alcance, visibilidad y aumento de posibilidades.",
+    "representation": "La Expansión representa una etapa en la que algo comienza a ocupar más espacio: una comunidad, un negocio, una idea, una relación o una nueva identidad.",
+    "domains": {
+      "personal": "desarrollar habilidades y atreverse a ocupar nuevos espacios.",
+      "business": "aumentar audiencia, clientes, productos o alcance.",
+      "relationships": "permitir que el vínculo evolucione sin perder límites personales."
+    },
+    "warning": "crecer demasiado rápido, aceptar más de lo que se puede sostener o confundir visibilidad con éxito.",
+    "baseAdvice": "Expandirse no es solo llegar a más personas; es tener estructura para sostener lo que llega.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Expandirse no es solo llegar a más personas; es tener estructura para sostener lo que llega."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, desarrollar habilidades y atreverse a ocupar nuevos espacios."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, aumentar audiencia, clientes, productos o alcance."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, permitir que el vínculo evolucione sin perder límites personales."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa crecimiento como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con crecimiento y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: crecer demasiado rápido, aceptar más de lo que se puede sostener o confundir visibilidad con éxito."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con crecimiento?"
+      }
+    ],
+    "keywords": [
+      "crecimiento",
+      "alcance",
+      "visibilidad y aumento de posibilidades. la expansión representa una etapa en la que algo comienza a ocupar más espacio: una comunidad",
+      "un negocio",
+      "una idea",
+      "una relación o una nueva identidad."
+    ],
+    "roles": [
+      "expansion",
+      "growth"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  },
+  {
+    "id": "20-el-reconocimiento",
+    "number": 20,
+    "name": "El Reconocimiento",
+    "image": "/assets/cards/20-el-reconocimiento.jpg",
+    "source": "AGEW MARK · Drive",
+    "centralMeaning": "valoración, visibilidad, mérito y confirmación de un proceso.",
+    "representation": "El Reconocimiento representa la posibilidad de que el esfuerzo sea visto. No se limita a fama o dinero; también puede significar validar el propio avance.",
+    "domains": {
+      "personal": "reconocer cuánto se ha aprendido y superado.",
+      "business": "recibir comentarios, clientes, oportunidades o mayor visibilidad.",
+      "relationships": "sentirse valorado y expresar gratitud de forma equilibrada."
+    },
+    "warning": "depender completamente de la aprobación externa o abandonar el propósito cuando el reconocimiento tarda.",
+    "baseAdvice": "Permite que el reconocimiento sea una consecuencia del proceso, no la única razón para continuar.",
+    "advice": [
+      {
+        "kind": "base",
+        "text": "Permite que el reconocimiento sea una consecuencia del proceso, no la única razón para continuar."
+      },
+      {
+        "kind": "personal",
+        "text": "En lo personal, reconocer cuánto se ha aprendido y superado."
+      },
+      {
+        "kind": "business",
+        "text": "En el trabajo o negocio, recibir comentarios, clientes, oportunidades o mayor visibilidad."
+      },
+      {
+        "kind": "relationships",
+        "text": "En tus relaciones, sentirse valorado y expresar gratitud de forma equilibrada."
+      },
+      {
+        "kind": "decision",
+        "text": "Para decidir, usa valoración como criterio y revisa qué información todavía falta."
+      },
+      {
+        "kind": "communication",
+        "text": "Expresa lo importante con claridad y escucha la respuesta antes de sacar conclusiones."
+      },
+      {
+        "kind": "community",
+        "text": "Observa cómo esta situación afecta a las personas que participan en tu proceso y cuida la confianza."
+      },
+      {
+        "kind": "action",
+        "text": "Acción de LIRIEN: elige un paso pequeño relacionado con valoración y ejecútalo hoy."
+      },
+      {
+        "kind": "warning",
+        "text": "Precaución: depender completamente de la aprobación externa o abandonar el propósito cuando el reconocimiento tarda."
+      },
+      {
+        "kind": "reflection",
+        "text": "Pregunta para reflexionar: ¿qué puedes ordenar ahora para relacionarte mejor con valoración?"
+      }
+    ],
+    "keywords": [
+      "valoración",
+      "visibilidad",
+      "mérito y confirmación de un proceso. el reconocimiento representa la posibilidad de que el esfuerzo sea visto. no se limita a fama o dinero; también puede significar validar el propio avance."
+    ],
+    "roles": [
+      "recognition",
+      "validation"
+    ],
+    "combinationRoles": {
+      "primary": [
+        "situation",
+        "theme"
+      ],
+      "secondary": [
+        "direction",
+        "condition"
+      ],
+      "tertiary": [
+        "next-step"
+      ]
+    }
+  }
+]

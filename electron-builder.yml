@@ -1,6 +1,6 @@
-appId: com.agewmark.mara
-productName: MARA-ADMIN - El Oráculo Digital de AGEW MARK
-copyright: Copyright © 2026 AGEW MARK
+appId: com.agewmark.lirien
+productName: LIRIEN - El Oráculo Digital de AGEW MARK
+copyright: Copyright © 2026 AGEW INDUSTRIES S.A.S. · AGEW MARK
 files:
   - dist/**
   - desktop/**
@@ -11,16 +11,18 @@ win:
   icon: build/icon.ico
   target:
     - nsis
-  artifactName: MARA-ADMIN-Setup-${version}.${ext}
+artifactName: LIRIEN-Setup-${version}.${ext}
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: MARA-ADMIN - El Oráculo Digital de AGEW MARK
+  shortcutName: LIRIEN - El Oráculo Digital de AGEW MARK
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
   installerHeaderIcon: build/icon.ico
+  installerSidebar: build/installerSidebar.bmp
+  uninstallerSidebar: build/installerSidebar.bmp
 directories:
   output: release
   buildResources: build

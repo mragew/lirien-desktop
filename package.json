@@ -2,7 +2,7 @@
   "name": "maraoracle",
   "version": "1.0.4",
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "dev": "NODE_ENV=development tsx watch server/_core/index.ts",
     "build": "vite build && esbuild server/_core/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist",
@@ -113,8 +113,8 @@
   },
   "packageManager": "pnpm@10.18.0",
   "main": "desktop/main.cjs",
-  "description": "MARA Desktop — El Oráculo Digital de AGEW MARK",
-  "author": "AGEW MARK",
+  "description": "LIRIEN Desktop 1.0.4 — El Oráculo Digital de AGEW MARK",
+  "author": "AGEW INDUSTRIES S.A.S. (AGEW MARK)",
   "repository": {
     "type": "git",
     "url": "https://github.com/mragew/mara-desktop.git"

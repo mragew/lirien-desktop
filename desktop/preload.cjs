@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('maraDesktop', {
   getGifts: (username) => ipcRenderer.invoke('mara:get-gifts', username),
   getGiftConfig: () => ipcRenderer.invoke('mara:get-gift-config'),
   setGiftConfig: (config) => ipcRenderer.invoke('mara:set-gift-config', config),
+  getOverlayLayout: () => ipcRenderer.invoke('mara:get-overlay-layout'),
+  setOverlayLayout: (layout) => ipcRenderer.invoke('mara:set-overlay-layout', layout),
   testEvent: (kind) => ipcRenderer.invoke('mara:test-event', kind),
   onEvent: (callback) => {
     const listener = (_event, payload) => callback(payload);

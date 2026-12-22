@@ -79,7 +79,13 @@ function updateState(type, data = {}) {
   if (type === 'streamEnd') { liveState.connection = 'ended'; liveState.ticker = `LIVE FINALIZADO · ${liveUsername}`; liveState.animation = 'ambient'; }
   liveState.timestamp = Date.now();
 }
-function emit(type, data = {}) { updateState(type, data); win?.webContents.send('mara:event', { type, data, username: liveUsername, timestamp: Date.now() }); }
+function isWindowAlive(target = win) {
+  return Boolean(target && !target.isDestroyed() && target.webContents && !target.webContents.isDestroyed());
+}
+function emit(type, data = {}) {
+  updateState(type, data);
+  if (isWindowAlive()) win.webContents.send('mara:event', { type, data, username: liveUsername, timestamp: Date.now() });
+}
 function normalizeUser(data) { return String(data?.user?.uniqueId || data?.user?.nickname || data?.uniqueId || data?.username || '@usuario').replace(/^@?/, '@'); }
 function normalizeGift(data) {
   const details = data?.giftDetails || {};
@@ -124,7 +130,10 @@ function startOverlayServer() {
     if (relativePath === '/' || relativePath === '/mara-overlay' || relativePath === '/mara-overlay/' || relativePath === '/mara-overlay/index.html' || relativePath === '/lirien-overlay' || relativePath === '/lirien-overlay/' || relativePath === '/lirien-overlay/index.html') relativePath = '/index.html';
     serveFile(relativePath, response);
   });
-  overlayServer.on('listening', () => { overlayListening = true; win?.webContents.send('mara:event', { type: 'overlayReady', data: { port: OVERLAY_PORT }, timestamp: Date.now() }); });
+  overlayServer.on('listening', () => {
+    overlayListening = true;
+    if (isWindowAlive()) win.webContents.send('mara:event', { type: 'overlayReady', data: { port: OVERLAY_PORT }, timestamp: Date.now() });
+  });
   overlayServer.on('error', (error) => { overlayListening = false; if (error.code === 'EADDRINUSE') emit('overlayError', { message: `El puerto ${OVERLAY_PORT} está ocupado. Cierra otra instancia de LIRIEN o usa Reiniciar overlay.` }); else emit('overlayError', { message: error.message || 'No se pudo iniciar el servidor overlay.' }); });
   try { overlayServer.listen(OVERLAY_PORT, '127.0.0.1'); return true; } catch (error) { emit('overlayError', { message: error.message }); return false; }
 }
@@ -163,12 +172,17 @@ async function connectLive(username) {
 function createWindow() {
   win = new BrowserWindow({ width: 1500, height: 960, minWidth: 1180, minHeight: 760, backgroundColor: '#080611', title: 'LIRIEN - El Oráculo Digital de AGEW MARK', icon: path.join(app.getAppPath(), 'build', 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false } });
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  win.on('closed', () => { win = null; });
   win.loadFile(path.join(rendererRoot(), 'index.html'));
 }
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
 else {
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', () => {
+    if (!isWindowAlive()) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  });
   app.whenReady().then(() => { loadGiftConfig(); loadOverlayLayout(); eventStreamReady = true; startOverlayServer(); createWindow(); });
   ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: 'Motor local preparado', overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayPort: OVERLAY_PORT, tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, liveUsername: `@${liveUsername}` }));
   ipcMain.handle('mara:start-overlay', () => { startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayPort: OVERLAY_PORT }; });

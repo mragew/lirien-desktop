@@ -28,6 +28,7 @@ function cleanUsername(value) {
 
 function createTikTokAuth({ app, shell, safeStorage, emit }) {
   let callbackServer;
+  let pendingTimer;
   let pending;
   let tokens;
 
@@ -133,6 +134,13 @@ function createTikTokAuth({ app, shell, safeStorage, emit }) {
     callbackServer = undefined;
   }
 
+  function clearPending() {
+    if (pendingTimer) clearTimeout(pendingTimer);
+    pendingTimer = undefined;
+    pending = undefined;
+    closeCallbackServer();
+  }
+
   async function completeCallback(url) {
     const query = url.searchParams;
     if (!pending) throw new Error('No hay una autorización de TikTok pendiente.');
@@ -142,6 +150,8 @@ function createTikTokAuth({ app, shell, safeStorage, emit }) {
     if (!code) throw new Error('TikTok no devolvió un código de autorización.');
     const current = config();
     const payload = await exchange({ client_key: current.clientKey, client_secret: current.clientSecret, code, grant_type: 'authorization_code', redirect_uri: current.redirectUri, code_verifier: pending.verifier });
+    if (pendingTimer) clearTimeout(pendingTimer);
+    pendingTimer = undefined;
     pending = undefined;
     closeCallbackServer();
     return persistTokenResponse(payload);
@@ -151,9 +161,16 @@ function createTikTokAuth({ app, shell, safeStorage, emit }) {
     const error = missingConfig();
     if (error) return { ok: false, error, auth: status() };
     closeCallbackServer();
+    if (pendingTimer) clearTimeout(pendingTimer);
     const current = config();
     const pkce = createPkce();
     pending = { state: base64Url(crypto.randomBytes(32)), verifier: pkce.verifier };
+    pendingTimer = setTimeout(() => {
+      pendingTimer = undefined;
+      pending = undefined;
+      closeCallbackServer();
+      emit?.('tiktokAuthError', { message: 'La autorización de TikTok expiró o no devolvió el callback. Verifica la redirect URI y vuelve a intentarlo.', auth: status() });
+    }, 2 * 60 * 1000);
     callbackServer = http.createServer(async (request, response) => {
       const url = new URL(request.url || '/', current.redirectUri);
       if (url.pathname !== new URL(current.redirectUri).pathname) { response.writeHead(404); response.end('Not found'); return; }
@@ -162,8 +179,7 @@ function createTikTokAuth({ app, shell, safeStorage, emit }) {
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         response.end('<!doctype html><meta charset="utf-8"><title>LIRIEN</title><body style="font-family:system-ui;background:#100b1d;color:#f7efff;display:grid;place-items:center;height:100vh"><main><h1>Autorización completada</h1><p>Puedes volver a LIRIEN Desktop.</p></main></body>');
       } catch (callbackError) {
-        pending = undefined;
-        closeCallbackServer();
+        clearPending();
         response.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
         response.end(`<!doctype html><meta charset="utf-8"><title>LIRIEN</title><body style="font-family:system-ui;background:#100b1d;color:#f7efff;display:grid;place-items:center;height:100vh"><main><h1>No se completó la autorización</h1><p>${String(callbackError.message || callbackError).replace(/[<>&]/g, '')}</p></main></body>`);
         emit?.('tiktokAuthError', { message: callbackError.message || 'Autorización no completada.', auth: status() });
@@ -175,8 +191,7 @@ function createTikTokAuth({ app, shell, safeStorage, emit }) {
     try {
       await shell.openExternal(authorize.toString());
     } catch (error) {
-      pending = undefined;
-      closeCallbackServer();
+      clearPending();
       throw new Error(error?.message || 'No se pudo abrir la ventana de autorización de TikTok.');
     }
     emit?.('tiktokAuthPending', { callbackUrl: current.redirectUri, auth: status() });
@@ -184,15 +199,20 @@ function createTikTokAuth({ app, shell, safeStorage, emit }) {
   }
 
   async function logout() {
-    closeCallbackServer();
-    pending = undefined;
+    clearPending();
     try { fs.rmSync(tokenFile(), { force: true }); } catch {}
     tokens = undefined;
     emit?.('tiktokAuth', status());
     return status();
   }
 
-  return { load, start, refreshIfNeeded, logout, status };
+  function cancel() {
+    clearPending();
+    emit?.('tiktokAuthError', { message: 'Autorización de TikTok cancelada. Puedes volver a intentarlo.', auth: status() });
+    return status();
+  }
+
+  return { load, start, refreshIfNeeded, logout, cancel, status };
 }
 
 module.exports = { createTikTokAuth, CALLBACK_PORT };

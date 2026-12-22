@@ -27,7 +27,7 @@ export default function OverlayEditor() {
   const redo = () => { const next = future[0]; if (!next) return; setHistory((current) => [...current, clone(layout)]); setLayout(next); setFuture((current) => current.slice(1)); setApplied(false); };
   const resetSelected = () => { setHistory((previous) => [...previous.slice(-29), clone(layout)]); setFuture([]); setLayout((previous) => ({ ...previous, [selected]: { ...defaultOverlayLayout[selected] } })); setApplied(false); };
   const apply = async () => { saveOverlayLayout(layout); const result = await window.maraDesktop?.setOverlayLayout?.(layout); if (result?.layout) setLayout(mergeOverlayLayout(result.layout)); setApplied(true); };
-  const handleWheel = (event: WheelEvent<HTMLDivElement>) => { event.preventDefault(); setZoom((value) => Math.max(20, Math.min(100, value + (event.deltaY < 0 ? 5 : -5)))); };
+  const handleWheel = (event: WheelEvent<HTMLDivElement>) => { setZoom((value) => Math.max(20, Math.min(100, value + (event.deltaY < 0 ? 5 : -5)))); };
   const editorState = useMemo(() => ({ ...initialMaraOverlayState, activeEvent: "EDITOR DEL OVERLAY", cards: 1, activeGift: "Rosita", readingTitle: "LA ESENCIA", readingText: "Los ajustes se aplican a la misma escena vertical que utilizará TikTok LIVE Studio.", timestamp: Date.now() }), []);
   const fields = (["x", "y", "width", "height"] as const);
   return <main className="overlay-editor-page">

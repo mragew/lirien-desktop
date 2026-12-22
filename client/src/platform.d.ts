@@ -38,6 +38,7 @@ declare global {
       setConnectionMode?: (mode: "server" | "browser" | "socket" | "fallback") => Promise<{ ok: boolean; connectionMode: string }>;
       getTikTokAuthStatus?: () => Promise<MaraTikTokAuthStatus>;
       startTikTokAuth?: () => Promise<{ ok: boolean; pending?: boolean; error?: string; auth?: MaraTikTokAuthStatus }>;
+      cancelTikTokAuth?: () => Promise<MaraTikTokAuthStatus>;
       logoutTikTok?: () => Promise<MaraTikTokAuthStatus>;
       getGifts?: (username: string) => Promise<{ ok: boolean; gifts?: Array<{ id: string; name: string; icon?: string; diamondCount?: number }>; error?: string }>;
       getGiftConfig?: () => Promise<Record<string, { action: string; cards: number; queueMove: number; animation: string; response: boolean }>>;

@@ -37,6 +37,7 @@ declare global {
       disconnectLive?: () => Promise<{ connected: boolean }>;
       setConnectionMode?: (mode: "server" | "browser" | "socket" | "fallback") => Promise<{ ok: boolean; connectionMode: string }>;
       getTikTokAuthStatus?: () => Promise<MaraTikTokAuthStatus>;
+      configureTikTokAuth?: (credentials: { clientKey: string; clientSecret: string }) => Promise<{ ok: boolean; error?: string; auth?: MaraTikTokAuthStatus }>;
       startTikTokAuth?: () => Promise<{ ok: boolean; pending?: boolean; error?: string; auth?: MaraTikTokAuthStatus }>;
       cancelTikTokAuth?: () => Promise<MaraTikTokAuthStatus>;
       logoutTikTok?: () => Promise<MaraTikTokAuthStatus>;

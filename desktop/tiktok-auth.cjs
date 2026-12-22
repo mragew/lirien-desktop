@@ -31,17 +31,44 @@ function createTikTokAuth({ app, shell, safeStorage, emit }) {
   let pendingTimer;
   let pending;
   let tokens;
+  let storedConfig = {};
+
+  const configFile = () => path.join(app.getPath('userData'), 'tiktok-config.bin');
 
   const config = () => ({
-    clientKey: String(process.env.TIKTOK_CLIENT_KEY || '').trim(),
-    clientSecret: String(process.env.TIKTOK_CLIENT_SECRET || '').trim(),
+    clientKey: String(process.env.TIKTOK_CLIENT_KEY || storedConfig.clientKey || '').trim(),
+    clientSecret: String(process.env.TIKTOK_CLIENT_SECRET || storedConfig.clientSecret || '').trim(),
     scope: String(process.env.TIKTOK_SCOPES || 'user.info.basic').trim(),
     redirectUri: String(process.env.TIKTOK_REDIRECT_URI || `http://127.0.0.1:${CALLBACK_PORT}/oauth/tiktok/callback`).trim(),
   });
 
   const tokenFile = () => path.join(app.getPath('userData'), 'tiktok-auth.bin');
 
+  function loadConfig() {
+    try {
+      const raw = fs.readFileSync(configFile(), 'utf8');
+      const encrypted = Buffer.from(raw, 'base64');
+      const json = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(encrypted) : raw;
+      storedConfig = JSON.parse(json);
+    } catch {
+      storedConfig = {};
+    }
+  }
+
+  function saveConfig(next) {
+    const clientKey = String(next?.clientKey || '').trim();
+    const clientSecret = String(next?.clientSecret || '').trim();
+    if (!clientKey || !clientSecret) throw new Error('Escribe el Client Key y el Client Secret de TikTok Developer.');
+    if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows no tiene disponible el almacenamiento seguro de Electron.');
+    const json = JSON.stringify({ clientKey, clientSecret });
+    fs.mkdirSync(path.dirname(configFile()), { recursive: true });
+    fs.writeFileSync(configFile(), safeStorage.encryptString(json).toString('base64'), { mode: 0o600 });
+    storedConfig = { clientKey, clientSecret };
+    return status();
+  }
+
   function load() {
+    loadConfig();
     try {
       const raw = fs.readFileSync(tokenFile(), 'utf8');
       const encrypted = Buffer.from(raw, 'base64');
@@ -212,7 +239,7 @@ function createTikTokAuth({ app, shell, safeStorage, emit }) {
     return status();
   }
 
-  return { load, start, refreshIfNeeded, logout, cancel, status };
+  return { load, start, refreshIfNeeded, logout, cancel, status, saveConfig };
 }
 
 module.exports = { createTikTokAuth, CALLBACK_PORT };

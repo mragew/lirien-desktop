@@ -24,6 +24,7 @@
 .admin-input-label select{color:var(--li-text);background:#0b0712;border:1px solid var(--li-line);border-radius:9px;padding:11px 12px;outline:none}
 .admin-input-label select:focus{border-color:var(--li-violet);box-shadow:0 0 0 3px rgba(184,120,239,.12)}
 .auth-card,.server-mode-card{margin-top:14px;padding:14px;border:1px solid rgba(184,120,239,.3);border-radius:12px;background:linear-gradient(145deg,rgba(37,19,58,.7),rgba(12,8,21,.9))}
+.auth-credentials{display:grid;gap:7px;margin-top:10px}.auth-credentials .admin-input{width:100%;color:var(--li-text);background:#0b0712;border:1px solid var(--li-line);border-radius:9px;padding:9px 10px;outline:none;font-size:10px}.auth-credentials .admin-input:focus{border-color:var(--li-violet);box-shadow:0 0 0 3px rgba(184,120,239,.12)}.auth-credentials .admin-primary{width:100%;margin-top:2px}
 .auth-card h3,.server-mode-card h3{margin:0 0 6px;color:var(--li-text);font-size:12px}
 .auth-card p,.server-mode-card p{margin:0;color:var(--li-muted);font-size:10px;line-height:1.5}
 .auth-card .admin-actions,.server-mode-card .admin-actions{margin-top:10px}

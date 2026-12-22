@@ -51,7 +51,7 @@ const liveState = {
   viewerCount: 0, chat: [], queue: ['@carlosm', '@sofi.yang', '@luisortiz', '@mariana', '@diegom', '@valentina'],
   ticker: 'LIRIEN está lista para recibir el próximo evento del LIVE', fanTicker: 'FAN CLUB · Esperando nuevos miembros',
   activeEvent: 'idle', activeUser: '@usuario', activeGift: '', cards: 0, readingTitle: 'ESPERANDO LECTURA',
-  readingText: 'Las preguntas generales pueden participar gratuitamente. Las cartas se activan mediante las dinámicas del LIVE, los taps o los regalos disponibles.',
+  readingText: 'Las preguntas generales pueden participar gratuitamente. Los seguidores y taps no generan cartas; las lecturas se activan mediante los regalos configurados.',
   animation: 'ambient', timestamp: Date.now(),
 };
 
@@ -99,7 +99,14 @@ function emitNormalized(event) {
   if (isWindowAlive()) win.webContents.send('mara:event', { type: event.type, data: event, username: liveUsername, timestamp: event.timestamp });
 }
 function emit(type, data = {}, options = {}) {
-  emitNormalized(normalizeEvent(type, data, options));
+  try {
+    emitNormalized(normalizeEvent(type, data, options));
+  } catch (error) {
+    emitUi('eventError', { type, message: error?.message || 'Evento no soportado' });
+  }
+}
+function emitUi(type, data = {}) {
+  if (isWindowAlive()) win.webContents.send('mara:event', { type, data, username: liveUsername, timestamp: Date.now() });
 }
 function emitGift(data) {
   const gift = normalizeEvent('gift', data, { source: 'tiktok' });
@@ -149,23 +156,23 @@ function startOverlayServer() {
     resolve(true);
     if (isWindowAlive()) win.webContents.send('mara:event', { type: 'overlayReady', data: { port: OVERLAY_PORT }, timestamp: Date.now() });
   });
-  overlayServer.on('error', (error) => { overlayListening = false; overlayError = error.code === 'EADDRINUSE' ? `El puerto ${OVERLAY_PORT} está ocupado. Cierra otra instancia de LIRIEN y pulsa Reiniciar overlay.` : (error.message || 'No se pudo iniciar el servidor overlay.'); overlayStartPromise = undefined; resolve(false); emit('overlayError', { message: overlayError }); });
-  try { overlayServer.listen(OVERLAY_PORT, '127.0.0.1'); } catch (error) { overlayError = error.message || 'No se pudo iniciar el servidor overlay.'; overlayStartPromise = undefined; resolve(false); emit('overlayError', { message: overlayError }); }
+  overlayServer.on('error', (error) => { overlayListening = false; overlayError = error.code === 'EADDRINUSE' ? `El puerto ${OVERLAY_PORT} está ocupado. Cierra otra instancia de LIRIEN y pulsa Reiniciar overlay.` : (error.message || 'No se pudo iniciar el servidor overlay.'); overlayStartPromise = undefined; resolve(false); emitUi('overlayError', { message: overlayError }); });
+  try { overlayServer.listen(OVERLAY_PORT, '127.0.0.1'); } catch (error) { overlayError = error.message || 'No se pudo iniciar el servidor overlay.'; overlayStartPromise = undefined; resolve(false); emitUi('overlayError', { message: overlayError }); }
   });
   return overlayStartPromise;
 }
 function stopOverlayServer() { if (!overlayServer) return; try { overlayServer.close(); } catch {} overlayListening = false; overlayStartPromise = undefined; overlayServer = undefined; }
 function disconnectLive() {
   if (liveConnection) { try { liveConnection.disconnect(); } catch {} liveConnection.removeAllListeners(); liveConnection = undefined; }
-  tiktokConnected = false; liveConnectionState = 'disconnected'; liveState.connection = 'disconnected'; liveState.timestamp = Date.now(); emit('connection', { connected: false, username: liveUsername });
+  tiktokConnected = false; liveConnectionState = 'disconnected'; liveState.connection = 'disconnected'; liveState.timestamp = Date.now(); emitUi('connection', { connected: false, username: liveUsername });
 }
 function isOfflineError(error) { return /not online|offline|couldn't find|no live/i.test(String(error?.message || error || '')); }
 async function connectLive(username) {
   const normalized = String(username || '').trim().replace(/^@/, '');
   if (!normalized) throw new Error('Escribe un usuario de TikTok LIVE.');
-  disconnectLive(); liveUsername = normalized; liveConnectionState = 'searching'; liveState.username = `@${normalized}`; liveState.connection = 'searching'; emit('connectionSearching', { username: normalized });
+  disconnectLive(); liveUsername = normalized; liveConnectionState = 'searching'; liveState.username = `@${normalized}`; liveState.connection = 'searching'; emitUi('connectionSearching', { username: normalized });
   liveConnection = new TikTokLiveConnection(normalized, { enableExtendedGiftInfo: true });
-  liveConnection.on(ControlEvent.ERROR, (error) => { tiktokConnected = false; liveConnectionState = 'error'; liveState.connection = 'error'; emit('connectionError', { message: error?.message || 'Error del conector LIVE', reason: 'error' }); });
+  liveConnection.on(ControlEvent.ERROR, (error) => { tiktokConnected = false; liveConnectionState = 'error'; liveState.connection = 'error'; emitUi('connectionError', { message: error?.message || 'Error del conector LIVE', reason: 'error' }); });
   liveConnection.on(WebcastEvent.CHAT, (data) => emit('chat', { ...data, comment: data?.comment || '' }, { source: 'tiktok' }));
   liveConnection.on(WebcastEvent.GIFT, emitGift);
   liveConnection.on(WebcastEvent.FOLLOW, (data) => emit('follow', data, { source: 'tiktok' }));
@@ -176,12 +183,12 @@ async function connectLive(username) {
   liveConnection.on(WebcastEvent.STREAM_END, () => { tiktokConnected = false; liveConnectionState = 'ended'; emit('streamEnd', {}); });
   try {
     const state = await liveConnection.connect();
-    tiktokConnected = true; liveConnectionState = 'connected'; liveState.connection = 'connected'; liveState.roomId = state.roomId; emit('connection', { connected: true, roomId: state.roomId, username: normalized });
+    tiktokConnected = true; liveConnectionState = 'connected'; liveState.connection = 'connected'; liveState.roomId = state.roomId; emitUi('connection', { connected: true, roomId: state.roomId, username: normalized });
     return { connected: true, username: normalized, roomId: state.roomId };
   } catch (error) {
     tiktokConnected = false; liveConnectionState = isOfflineError(error) ? 'offline' : 'error'; liveState.connection = liveConnectionState; liveState.timestamp = Date.now();
     const message = isOfflineError(error) ? `No se encontró un LIVE activo para @${normalized}. Verifica que la cuenta esté transmitiendo.` : (error?.message || 'No se pudo conectar al LIVE de LIRIEN.');
-    emit('connectionError', { message, reason: isOfflineError(error) ? 'offline' : 'error' });
+    emitUi('connectionError', { message, reason: isOfflineError(error) ? 'offline' : 'error' });
     if (liveConnection) { try { liveConnection.removeAllListeners(); } catch {} liveConnection = undefined; }
     return { connected: false, error: message };
   }
@@ -204,7 +211,7 @@ else {
   ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: 'Motor local preparado', overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, liveUsername: `@${liveUsername}` }));
   ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT }; });
   ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT }; });
-  ipcMain.handle('mara:connect-live', async (_event, username) => { try { return await connectLive(username); } catch (error) { const message = error?.message || 'No se pudo conectar al LIVE.'; emit('connectionError', { message, reason: isOfflineError(error) ? 'offline' : 'error' }); return { connected: false, error: message }; } });
+  ipcMain.handle('mara:connect-live', async (_event, username) => { try { return await connectLive(username); } catch (error) { const message = error?.message || 'No se pudo conectar al LIVE.'; emitUi('connectionError', { message, reason: isOfflineError(error) ? 'offline' : 'error' }); return { connected: false, error: message }; } });
   ipcMain.handle('mara:disconnect-live', () => { disconnectLive(); return { connected: false }; });
   ipcMain.handle('mara:get-gift-config', () => giftConfig);
   ipcMain.handle('mara:set-gift-config', (_event, config) => { giftConfig = { ...defaultGiftConfig, ...(config || {}) }; saveGiftConfig(); return { ok: true }; });

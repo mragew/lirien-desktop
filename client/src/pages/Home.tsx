@@ -10,6 +10,7 @@ type MaraStatus = {
   voice: string;
   overlayUrl: string;
   overlayRunning?: boolean;
+  overlayError?: string;
   tiktokConnected?: boolean;
   liveConnectionState?: MaraConnectionState;
   eventStreamReady?: boolean;
@@ -77,8 +78,8 @@ export default function Home() {
   const previewState = useMemo(() => overlayState, [overlayState]);
 
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 3800); };
-  const startOverlay = async () => { const next = await window.maraDesktop?.startOverlay?.(); if (next) setStatus((previous) => ({ ...previous, ...next, overlayRunning: true })); else setStatus((previous) => ({ ...previous, overlayRunning: true })); notify("Overlay activo para TikTok LIVE Studio."); };
-  const restartOverlay = async () => { const next = await window.maraDesktop?.restartOverlay?.(); if (next) setStatus((previous) => ({ ...previous, ...next, overlayRunning: true })); notify("Servidor del overlay reiniciado."); };
+  const startOverlay = async () => { const next = await window.maraDesktop?.startOverlay?.(); if (next) { setStatus((previous) => ({ ...previous, ...next, overlayRunning: Boolean(next.overlayRunning) })); notify(next.overlayError || (next.overlayRunning ? "Overlay activo para TikTok LIVE Studio." : "No se pudo iniciar el overlay.")); } };
+  const restartOverlay = async () => { const next = await window.maraDesktop?.restartOverlay?.(); if (next) { setStatus((previous) => ({ ...previous, ...next, overlayRunning: Boolean(next.overlayRunning) })); notify(next.overlayError || (next.overlayRunning ? "Servidor del overlay reiniciado." : "No se pudo reiniciar el overlay.")); } };
   const connectLive = async () => { setConnecting(true); setStatus((previous) => ({ ...previous, liveConnectionState: "searching", connection: "searching" })); setOverlayState((previous) => ({ ...previous, connection: "searching", username: liveInput })); const result = await window.maraDesktop?.connectLive?.(liveInput); setConnecting(false); if (result?.connected) notify(`LIVE detectado: @${String(result.username || liveInput).replace(/^@/, "")}.`); else if (result?.error) notify(result.error); };
   const disconnectLive = async () => { await window.maraDesktop?.disconnectLive?.(); setStatus((previous) => ({ ...previous, tiktokConnected: false, liveConnectionState: "disconnected", connection: "disconnected", eventStreamReady: true })); setOverlayState((previous) => ({ ...previous, connection: "disconnected" })); notify("Conexión LIVE desconectada. El overlay sigue activo."); };
   const runTest = async (kind: string) => { await window.maraDesktop?.testEvent?.(kind); setOverlayState((previous) => { const next = localTestState(kind, previous); if (appSettings.responseMode === "brief") return { ...next, readingText: `${next.readingText.split(".")[0]}.` }; return next; }); notify(`Prueba ejecutada: ${testLabels[kind] || kind}.`); };
@@ -93,7 +94,7 @@ export default function Home() {
   if (loading) return <main className="mara-splash"><div className="splash-grid" /><div className="splash-card"><div className="splash-orb"><span className="splash-ring ring-one" /><span className="splash-ring ring-two" /><img src={oracleIdentity.hologramAsset} alt="Holograma de LIRIEN" /></div><p className="splash-eyebrow">{oracleIdentity.sourceCompany} PRESENTA</p><h1>{oracleIdentity.publicName}</h1><h2>{oracleIdentity.descriptor}</h2><div className="splash-company">AGEW MARK</div><div className="splash-progress"><span /></div><p className="splash-status"><LoaderCircle size={13} className="spin" /> Inicializando LIRIEN Desktop...</p></div></main>;
 
   return <main className="mara-admin">
-    <header className="admin-header"><div className="brand-plate brand-plate-final"><img src="./assets/branding/mara-logo-final.jpg" alt="AGEW MARK" /></div><div><h1>{oracleIdentity.publicName} <span>{oracleIdentity.version}</span></h1><p>Centro de control · {oracleIdentity.descriptor}</p></div><div className={`admin-live-pill ${status.liveConnectionState === "connected" ? "connected" : ""}`}><Radio size={14} /> LIVE: {connectionLabel(status.liveConnectionState || "waiting")}</div><button className="admin-icon-button editor-launch-button" onClick={() => { window.location.hash = "#/design-editor"; }}><Sparkles size={16} /> EDITAR OVERLAY</button><button className="admin-icon-button" onClick={openSettings}><Settings size={16} /> CONFIGURACIÓN</button></header>
+    <header className="admin-header"><div className="brand-plate brand-plate-final"><img src="./assets/branding/agew-mark-logo-reference.png" alt="AGEW MARK" /></div><div><h1>{oracleIdentity.publicName} <span>{oracleIdentity.version}</span></h1><p>Centro de control · {oracleIdentity.descriptor}</p></div><div className={`admin-live-pill ${status.liveConnectionState === "connected" ? "connected" : ""}`}><Radio size={14} /> LIVE: {connectionLabel(status.liveConnectionState || "waiting")}</div><button className="admin-icon-button editor-launch-button" onClick={() => { window.location.hash = "#/design-editor"; }}><Sparkles size={16} /> EDITAR OVERLAY</button><button className="admin-icon-button" onClick={openSettings}><Settings size={16} /> CONFIGURACIÓN</button></header>
     <div className="state-strip"><div className={`state-chip ${status.overlayRunning ? "state-good" : "state-muted"}`}><span /> <b>OVERLAY</b><small>{status.overlayRunning ? "ACTIVO" : "DETENIDO"}</small></div><div className={`state-chip state-live-${status.liveConnectionState || "waiting"}`}><span /> <b>TIKTOK LIVE</b><small>{connectionLabel(status.liveConnectionState || "waiting").toUpperCase()}</small></div><div className={`state-chip ${status.eventStreamReady ? "state-good" : "state-muted"}`}><span /> <b>MOTOR DE EVENTOS</b><small>{status.eventStreamReady ? "LISTO" : "INICIANDO"}</small></div></div>
     <div className="admin-layout">
       <aside className="admin-controls">
@@ -115,7 +116,7 @@ export default function Home() {
         <div className="event-test-grid">{Object.entries(testLabels).map(([kind, label]) => <button key={kind} onClick={() => runTest(kind)}>{label}</button>)}</div>
         <div className="admin-divider" />
         <div className="admin-panel-heading compact"><div><span className="eyebrow">SERVIDOR OVERLAY</span><h2>{status.overlayRunning ? "Activo" : "Detenido"}</h2></div><Eye size={17} /></div>
-        <p className="admin-copy">Esta es la escena que TikTok LIVE Studio cargará como fuente web.</p>
+        <p className="admin-copy">Esta es la escena que TikTok LIVE Studio cargará como fuente web.</p>{status.overlayError && <div className="admin-status status-error"><span /> {status.overlayError}</div>}
         <div className="overlay-url-small">{status.overlayUrl}</div>
         <div className="admin-actions"><button className="admin-secondary" onClick={startOverlay}><Play size={14} /> INICIAR</button><button className="admin-secondary" onClick={restartOverlay}><RefreshCw size={14} /> REINICIAR</button></div>
         <div className="admin-actions"><button className="admin-secondary" onClick={copyOverlay}>{copied ? <Check size={14} /> : <Clipboard size={14} />} {copied ? "COPIADA" : "COPIAR URL"}</button><button className="admin-secondary" onClick={openOverlay}><ExternalLink size={14} /> ABRIR</button></div>

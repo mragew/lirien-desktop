@@ -6,6 +6,7 @@ declare global {
     voice: string;
     overlayUrl: string;
     overlayRunning?: boolean;
+    overlayError?: string;
     tiktokConnected?: boolean;
     liveConnectionState?: "waiting" | "searching" | "connected" | "offline" | "ended" | "error" | "disconnected";
     eventStreamReady?: boolean;

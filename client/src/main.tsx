@@ -9,6 +9,11 @@ import { loginError, startLogin } from "./const";
 import "./index.css";
 import "./mara.css";
 
+const platformConfigScript = document.createElement("script");
+platformConfigScript.src = new URL(/* @vite-ignore */ "../api/platform/config.js", import.meta.url).href;
+platformConfigScript.async = false;
+document.head.appendChild(platformConfigScript);
+
 const queryClient = new QueryClient();
 
 const redirectToLoginIfUnauthorized = (error: unknown) => {

@@ -9,6 +9,8 @@ const APP_VERSION = '1.0.4';
 let win;
 let overlayServer;
 let overlayListening = false;
+let overlayStartPromise;
+let overlayError = '';
 let liveConnection;
 let liveUsername = 'mragew.games';
 let tiktokConnected = false;
@@ -117,26 +119,33 @@ function serveFile(relativePath, response) {
   });
 }
 function startOverlayServer() {
-  if (overlayListening) return true;
+  if (overlayListening) return Promise.resolve(true);
+  if (overlayStartPromise) return overlayStartPromise;
   if (overlayServer) { try { overlayServer.close(); } catch {} overlayServer = undefined; }
-  overlayServer = http.createServer((request, response) => {
+  overlayStartPromise = new Promise((resolve) => {
+    overlayServer = http.createServer((request, response) => {
     const requestUrl = new URL(request.url || '/', `http://127.0.0.1:${OVERLAY_PORT}`);
-    if (requestUrl.pathname === '/api/mara/state') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ...liveState, version: APP_VERSION, username: `@${liveUsername}`, connection: liveConnectionState, overlayRunning: overlayListening, liveConnectionState, eventStreamReady })); return; }
-    if (requestUrl.pathname === '/api/mara/layout') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(overlayLayout)); return; }
-    if (requestUrl.pathname === '/api/mara/health') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ok: true, overlayRunning: overlayListening, liveConnectionState, eventStreamReady, port: OVERLAY_PORT })); return; }
-    if (requestUrl.pathname === '/api/mara/test-event') { const kind = requestUrl.searchParams.get('kind') || 'chat'; const result = simulateEvent(kind); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(result)); return; }
+    if (requestUrl.pathname === '/api/mara/state' || requestUrl.pathname === '/api/lirien/state') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ...liveState, version: APP_VERSION, username: `@${liveUsername}`, connection: liveConnectionState, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady })); return; }
+    if (requestUrl.pathname === '/api/mara/layout' || requestUrl.pathname === '/api/lirien/layout') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(overlayLayout)); return; }
+    if (requestUrl.pathname === '/api/mara/health' || requestUrl.pathname === '/api/lirien/health') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ok: !overlayError, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady, port: OVERLAY_PORT })); return; }
+    if (requestUrl.pathname === '/api/mara/test-event' || requestUrl.pathname === '/api/lirien/test-event') { const kind = requestUrl.searchParams.get('kind') || 'chat'; const result = simulateEvent(kind); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(result)); return; }
     let relativePath = decodeURIComponent(requestUrl.pathname);
     if (relativePath === '/' || relativePath === '/mara-overlay' || relativePath === '/mara-overlay/' || relativePath === '/mara-overlay/index.html' || relativePath === '/lirien-overlay' || relativePath === '/lirien-overlay/' || relativePath === '/lirien-overlay/index.html') relativePath = '/index.html';
     serveFile(relativePath, response);
-  });
+    });
   overlayServer.on('listening', () => {
     overlayListening = true;
+    overlayError = '';
+    overlayStartPromise = undefined;
+    resolve(true);
     if (isWindowAlive()) win.webContents.send('mara:event', { type: 'overlayReady', data: { port: OVERLAY_PORT }, timestamp: Date.now() });
   });
-  overlayServer.on('error', (error) => { overlayListening = false; if (error.code === 'EADDRINUSE') emit('overlayError', { message: `El puerto ${OVERLAY_PORT} está ocupado. Cierra otra instancia de LIRIEN o usa Reiniciar overlay.` }); else emit('overlayError', { message: error.message || 'No se pudo iniciar el servidor overlay.' }); });
-  try { overlayServer.listen(OVERLAY_PORT, '127.0.0.1'); return true; } catch (error) { emit('overlayError', { message: error.message }); return false; }
+  overlayServer.on('error', (error) => { overlayListening = false; overlayError = error.code === 'EADDRINUSE' ? `El puerto ${OVERLAY_PORT} está ocupado. Cierra otra instancia de LIRIEN y pulsa Reiniciar overlay.` : (error.message || 'No se pudo iniciar el servidor overlay.'); overlayStartPromise = undefined; resolve(false); emit('overlayError', { message: overlayError }); });
+  try { overlayServer.listen(OVERLAY_PORT, '127.0.0.1'); } catch (error) { overlayError = error.message || 'No se pudo iniciar el servidor overlay.'; overlayStartPromise = undefined; resolve(false); emit('overlayError', { message: overlayError }); }
+  });
+  return overlayStartPromise;
 }
-function stopOverlayServer() { if (!overlayServer) return; try { overlayServer.close(); } catch {} overlayListening = false; overlayServer = undefined; }
+function stopOverlayServer() { if (!overlayServer) return; try { overlayServer.close(); } catch {} overlayListening = false; overlayStartPromise = undefined; overlayServer = undefined; }
 function disconnectLive() {
   if (liveConnection) { try { liveConnection.disconnect(); } catch {} liveConnection.removeAllListeners(); liveConnection = undefined; }
   tiktokConnected = false; liveConnectionState = 'disconnected'; liveState.connection = 'disconnected'; liveState.timestamp = Date.now(); emit('connection', { connected: false, username: liveUsername });
@@ -182,10 +191,10 @@ else {
     if (win.isMinimized()) win.restore();
     win.focus();
   });
-  app.whenReady().then(() => { loadGiftConfig(); loadOverlayLayout(); eventStreamReady = true; startOverlayServer(); createWindow(); });
-  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: 'Motor local preparado', overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayPort: OVERLAY_PORT, tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, liveUsername: `@${liveUsername}` }));
-  ipcMain.handle('mara:start-overlay', () => { startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayPort: OVERLAY_PORT }; });
-  ipcMain.handle('mara:restart-overlay', () => { stopOverlayServer(); startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayPort: OVERLAY_PORT }; });
+  app.whenReady().then(async () => { loadGiftConfig(); loadOverlayLayout(); eventStreamReady = true; createWindow(); await startOverlayServer(); });
+  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: 'Motor local preparado', overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, liveUsername: `@${liveUsername}` }));
+  ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT }; });
+  ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT }; });
   ipcMain.handle('mara:connect-live', async (_event, username) => { try { return await connectLive(username); } catch (error) { const message = error?.message || 'No se pudo conectar al LIVE.'; emit('connectionError', { message, reason: isOfflineError(error) ? 'offline' : 'error' }); return { connected: false, error: message }; } });
   ipcMain.handle('mara:disconnect-live', () => { disconnectLive(); return { connected: false }; });
   ipcMain.handle('mara:get-gift-config', () => giftConfig);

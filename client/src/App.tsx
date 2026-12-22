@@ -12,31 +12,22 @@ import Home from "./pages/Home";
 import Overlay from "./pages/Overlay";
 import OverlayEditor from "./pages/OverlayEditor";
 
-// NOTE: About pages
-// - When the app has many pages, lazy-load them instead of importing each one above:
-//   `const Foo = lazy(() => import("./pages/Foo"))`, and wrap `<Switch>` in `<Suspense>`
-// - A page imported above is fetched on every load, and Preview requests each source file
-//   separately, so the number of requests grows with the number of pages
+function isStandaloneOverlayPath(pathname: string) {
+  return pathname.includes("/lirien-overlay") || pathname.includes("/mara-overlay");
+}
 
 function Router() {
-  // make sure to consider if you need authentication for certain routes
   return (
     <WouterRouter hook={useHashLocation}>
       <Switch>
-        <Route path={"/"} component={Home} />
-        <Route path={"/design-editor"} component={OverlayEditor} />
-        <Route path={"/404"} component={NotFound} />
-        {/* Final fallback route */}
+        <Route path="/" component={Home} />
+        <Route path="/design-editor" component={OverlayEditor} />
+        <Route path="/404" component={NotFound} />
         <Route component={NotFound} />
       </Switch>
     </WouterRouter>
   );
 }
-
-// NOTE: About Theme
-// - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
-//   to keep consistent foreground/background color across components
-// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
 
 function App() {
   useEffect(() => {
@@ -44,14 +35,11 @@ function App() {
     if (message) toast.error(message);
   }, []);
 
-  if (window.location.pathname.includes("/mara-overlay")) return <Overlay />;
+  if (isStandaloneOverlayPath(window.location.pathname)) return <Overlay />;
 
   return (
     <ErrorBoundary>
-      <ThemeProvider
-        defaultTheme="light"
-        // switchable
-      >
+      <ThemeProvider defaultTheme="dark">
         <TooltipProvider>
           <Toaster />
           <Router />

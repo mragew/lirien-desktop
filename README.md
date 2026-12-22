@@ -8,7 +8,7 @@
 
 LIRIEN es una aplicación de escritorio para preparar y operar una experiencia interactiva de AGEW MARK durante transmisiones de TikTok LIVE. La aplicación combina un centro administrativo privado, un motor local de eventos, un catálogo de cartas de AGEW MARK, reglas de regalos y un overlay vertical preparado para TikTok LIVE Studio.
 
-La identidad pública es **LIRIEN — El Oráculo Digital de AGEW MARK**. El nombre histórico del repositorio y algunos nombres técnicos internos continúan usando `MARA` para conservar compatibilidad con la versión 1.0.4.
+La identidad pública y el repositorio son **LIRIEN — El Oráculo Digital de AGEW MARK**. Algunos canales IPC y aliases HTTP históricos conservan `MARA` para mantener compatibilidad con la versión 1.0.4, pero no forman parte de la interfaz pública.
 
 ## Qué está implementado
 
@@ -60,6 +60,8 @@ GET /api/mara/health
 GET /api/mara/state
 GET /api/mara/layout
 GET /api/mara/test-event?kind=rosita
+
+Las rutas equivalentes de identidad pública son `/api/lirien/health`, `/api/lirien/state`, `/api/lirien/layout` y `/api/lirien/test-event`. Las rutas MARA se conservan únicamente como aliases de compatibilidad.
 ```
 
 `/api/mara/state` devuelve la información del LIVE junto con `overlayRunning`, `liveConnectionState` y `eventStreamReady`.
@@ -90,7 +92,7 @@ node --check desktop/main.cjs
 git diff --check
 ```
 
-El comando `pnpm build:static` puede mostrar una advertencia preexistente de Vite sobre `api/platform/config.js` porque ese script no declara `type="module"`. No afecta la compilación actual.
+El renderer se construye con base relativa para funcionar dentro de `app.asar` y el servidor local sirve la misma salida en `127.0.0.1:8790`. Si el puerto está ocupado, la interfaz expone el diagnóstico y permite reiniciar el servidor desde el centro de control.
 
 ## Flujo de prueba recomendado
 
@@ -128,7 +130,7 @@ Antes de distribuir el instalador faltan las pruebas de aceptación en Windows, 
 
 ## Estado de publicación
 
-El trabajo local todavía no está comprometido ni enviado al repositorio remoto. Los cambios deben revisarse y aprobarse antes de crear un commit o publicar una nueva compilación.
+La implementación se trabaja sobre `mragew/lirien-desktop`, rama `main`, manteniendo la versión `1.0.4`. Antes de generar un nuevo instalador se deben completar `pnpm check`, `pnpm test`, `pnpm build:static`, `node --check desktop/main.cjs` y la prueba de aceptación del overlay en TikTok LIVE Studio.
 
 ## Propiedad y licencia
 

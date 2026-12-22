@@ -205,7 +205,8 @@ async function connectLive(username) {
   if (!tiktokAuth?.status?.().connected) throw new Error('Autoriza primero la cuenta de TikTok para iniciar la experiencia LIRIEN.');
   if (!connectionModes.has(connectionMode)) connectionMode = 'server';
   await startOverlayServer();
-  sessionState = 'starting'; disconnectLive(); liveUsername = normalized; liveConnectionState = 'searching'; liveState.username = `@${normalized}`; liveState.connection = 'searching'; emitUi('sessionState', { state: sessionState, preset: SESSION_PRESET, overlayRunning: overlayListening }); emitUi('connectionSearching', { username: normalized });
+  disconnectLive();
+  sessionState = 'starting'; liveUsername = normalized; liveConnectionState = 'searching'; liveState.username = `@${normalized}`; liveState.connection = 'searching'; emitUi('sessionState', { state: sessionState, preset: SESSION_PRESET, overlayRunning: overlayListening }); emitUi('connectionSearching', { username: normalized });
   liveConnection = new LirienLiveConnector({ maxReconnectAttempts: 8, reconnectDelayMs: 2500 });
   liveConnection.on('connecting', (data) => emitUi('connectionSearching', data));
   liveConnection.on('reconnect', (data) => { liveConnectionState = 'searching'; emitUi('reconnect', data); });

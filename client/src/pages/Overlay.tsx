@@ -5,7 +5,9 @@ import { oracleGiftRules, oracleIdentity } from "../oracle/OracleIdentity";
 import { publicAsset } from "../asset-url";
 import { readOverlayLayout, type OverlayLayout, type OverlayLayoutKey } from "../overlay-layout";
 
-const cardCatalog: Array<{ title: string; image: string; aliases: string[] }> = [
+export type OverlayCardDefinition = { title: string; image: string; aliases: string[] };
+
+export const cardCatalog: OverlayCardDefinition[] = [
   ["El Origen", "01-el-origen.jpg", ["EL ORIGEN", "ORIGEN"]],
   ["La Visión", "02-la-vision.jpg", ["LA VISIÓN", "LA VISION", "VISION"]],
   ["La Esencia", "03-la-esencia.jpg", ["LA ESENCIA", "ESENCIA"]],
@@ -88,13 +90,20 @@ function layoutStyle(item: OverlayLayout[OverlayLayoutKey]): CSSProperties {
     filter: item.tone ? `hue-rotate(${item.tone}deg)` : undefined,
     animationPlayState: item.animationEnabled === false ? "paused" : "running",
     ["--overlay-speed" as string]: String(Math.max(0.25, Math.min(3, item.animationSpeed ?? 1))),
+    textAlign: item.textAlign || "center",
+    ["--overlay-font-scale" as string]: String(Math.max(0.7, Math.min(1.6, (item.fontSize ?? 100) / 100))),
   } as CSSProperties;
 }
 
-function cardForState(state: MaraOverlayState) {
+export function cardForName(name = "") {
+  const normalized = name.toUpperCase();
+  return cardCatalog.find((card) => card.aliases.some((alias) => normalized.includes(alias))) || cardCatalog[0];
+}
+
+export function cardForState(state: MaraOverlayState) {
   const key = `${state.cardNames?.[0] || ""} ${state.activeGift || ""} ${state.readingTitle || ""}`.toUpperCase();
-  const matched = cardCatalog.find((card) => card.aliases.some((alias) => key.includes(alias)));
-  if (matched) return matched;
+  const matched = cardForName(key);
+  if (matched !== cardCatalog[0] || key.includes(cardCatalog[0].aliases[0])) return matched;
   const seed = Math.max(0, Number(state.timestamp || 0));
   return cardCatalog[Math.floor(seed / 1000) % cardCatalog.length];
 }

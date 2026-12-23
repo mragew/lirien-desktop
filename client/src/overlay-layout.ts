@@ -13,6 +13,8 @@ export type OverlayLayoutItem = {
   scale: number;
   animationEnabled: boolean;
   animationSpeed: number;
+  textAlign: "left" | "center" | "right";
+  fontSize: number;
 };
 
 export type OverlayLayout = Record<OverlayLayoutKey, OverlayLayoutItem>;
@@ -32,6 +34,8 @@ const item = (label: string, x: number, y: number, width: number, height: number
   scale: 1,
   animationEnabled: true,
   animationSpeed: 1,
+  textAlign: "center",
+  fontSize: 100,
 });
 
 export const defaultOverlayLayout: OverlayLayout = {

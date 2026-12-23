@@ -66,6 +66,7 @@ function createExperienceEngine(options = {}) {
   const onReading = typeof options.onReading === 'function' ? options.onReading : () => {};
   const onReadingEnd = typeof options.onReadingEnd === 'function' ? options.onReadingEnd : () => {};
   const onSocialResponse = typeof options.onSocialResponse === 'function' ? options.onSocialResponse : () => {};
+  const createAdvancedReading = typeof options.createAdvancedReading === 'function' ? options.createAdvancedReading : undefined;
   const speak = typeof options.speak === 'function' ? options.speak : () => {};
   const durationMs = Math.max(0, Number(options.durationMs ?? 1200));
   const socialCooldownSec = Math.max(0, Number(options.socialCooldownSec ?? 18));
@@ -156,9 +157,18 @@ function createExperienceEngine(options = {}) {
     if (active || !queue.length) return;
     const job = queue.shift();
     active = true;
-    const selected = chooseCards(job.cards);
-    const response = buildText(job, selected);
-    const reading = { ...job, cards: selected, response, queueLength: queue.length, active: true };
+    const advanced = createAdvancedReading ? createAdvancedReading(job.question || BASE_QUESTION, job.cards) : undefined;
+    const selected = advanced?.cards?.map(({ card }) => card) || chooseCards(job.cards);
+    const baseResponse = advanced?.response
+      ? {
+        ...advanced.response,
+        cardNames: selected.map((card) => card.name).join(' · '),
+        cardSegments: advanced.cards.map(({ card, position }, index) => ({ name: card.name, position: position.label, meaning: clean(card.centralMeaning || card.baseAdvice), advice: clean(advanced.response.cardSummaries[index] || card.baseAdvice || card.centralMeaning) })),
+      }
+      : buildText(job, selected);
+    const gratitude = job.giftId || job.gift ? 'Gracias por enviar este regalo y apoyar el proyecto de LIRIEN. Tu participación ayuda a que este espacio siga creciendo.' : '';
+    const response = gratitude && !baseResponse.fullText.includes(gratitude) ? { ...baseResponse, gratitude, fullText: clean(`${baseResponse.fullText} ${gratitude}`) } : { ...baseResponse, gratitude: baseResponse.gratitude || '' };
+    const reading = { ...job, domain: advanced?.domain, spread: advanced?.spread, positions: advanced?.positions, focus: advanced?.focus, cautions: advanced?.cautions, cards: selected, response, queueLength: queue.length, active: true };
     onReading(reading);
     if (job.tts !== false) Promise.resolve(speak(job.responseMode === 'brief' ? response.shortText : response.fullText, { deep: Boolean(job.deep), enabled: true })).catch(() => {});
     if (timer) clearTimeout(timer);

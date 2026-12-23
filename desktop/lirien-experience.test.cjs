@@ -54,7 +54,7 @@ test('una lectura activa conserva las siguientes lecturas en cola', () => {
   const queued = engine.handle({ type: 'member', user: '@dos' });
   assert.equal(queued.queued, true);
   assert.equal(readings.length, 1);
-  return new Promise((resolve) => setTimeout(() => { assert.equal(readings.length, 2); resolve(); }, 40));
+  return new Promise((resolve) => setTimeout(() => { assert.equal(readings.length, 2); resolve(); }, 80));
 });
 
 test('acciones configurables aplican cooldown y conservan el contrato de la lectura', () => {

@@ -36,13 +36,40 @@ function defaultGiftPriority(giftName, rule = {}) {
   return Number(rule.cards) >= 3 ? 'immediate' : Number(rule.cards) >= 1 ? 'medium' : 'null';
 }
 
+function socialResponseFor(user, comment, inviteFollow = false) {
+  const greetings = [
+    `Hola ${user}, ¿cómo estás? Espero que tu camino avance con claridad y éxito.`,
+    `Qué gusto tenerte aquí, ${user}. LIRIEN te acompaña cuando quieras compartir una pregunta.`,
+    `Gracias por estar presente, ${user}. A veces una buena pregunta también abre un nuevo camino.`,
+    `Bienvenido a este espacio, ${user}. Observa, participa y deja que la conversación encuentre su momento.`,
+  ];
+  const invitations = [
+    'Si quieres participar en una lectura, puedes seguir la cuenta y compartir tu pregunta.',
+    'Cuando quieras recibir una lectura, puedes seguir a LIRIEN y dejar tu pregunta en el chat.',
+  ];
+  const base = greetings[Math.floor(Math.random() * greetings.length)];
+  return { kind: 'social', user, comment, priority: 'null', inviteFollow, text: inviteFollow ? `${base} ${invitations[Math.floor(Math.random() * invitations.length)]}` : base };
+}
+
+function baseQuestionResponseFor(user, comment) {
+  const responses = [
+    `Gracias por compartir tu pregunta, ${user}. Antes de decidir, observa qué mensaje quieres transmitir y qué paso concreto puedes ordenar hoy.`,
+    `Tu pregunta merece claridad, ${user}. Revisa el contexto, identifica lo que sí puedes controlar y empieza por una acción pequeña y coherente.`,
+    `LIRIEN recibe tu pregunta, ${user}. Hay respuestas que comienzan cuando alineas tu intención con la forma en que estás actuando.`,
+  ];
+  return { kind: 'question', user, comment, priority: 'low', cards: 0, text: responses[Math.floor(Math.random() * responses.length)] };
+}
+
 function createExperienceEngine(options = {}) {
   const cards = Array.isArray(options.cards) ? options.cards : [];
   const actions = options.actions || {};
   const onReading = typeof options.onReading === 'function' ? options.onReading : () => {};
   const onReadingEnd = typeof options.onReadingEnd === 'function' ? options.onReadingEnd : () => {};
+  const onSocialResponse = typeof options.onSocialResponse === 'function' ? options.onSocialResponse : () => {};
   const speak = typeof options.speak === 'function' ? options.speak : () => {};
   const durationMs = Math.max(0, Number(options.durationMs ?? 1200));
+  const socialCooldownSec = Math.max(0, Number(options.socialCooldownSec ?? 18));
+  const socialInviteRate = Math.max(0, Math.min(1, Number(options.socialInviteRate ?? 0.25)));
   const queue = [];
   const questions = new Map();
   const eligibleUsers = [];
@@ -105,6 +132,7 @@ function createExperienceEngine(options = {}) {
     const names = selected.map((card) => card.name).join(' · ');
     const meanings = selected.map((card) => clean(card.centralMeaning || card.baseAdvice)).join(' Luego, ');
     const advice = clean(selected.map((card) => card.baseAdvice || card.centralMeaning).join(' '));
+    const cardSegments = selected.map((card) => ({ name: card.name, meaning: clean(card.centralMeaning || card.baseAdvice), advice: clean(card.baseAdvice || card.centralMeaning) }));
     const question = clean(job.question || BASE_QUESTION);
     const title = selected.length === 3 ? 'LECTURA PROFUNDA' : selected.length === 2 ? 'DOS CARTAS' : 'UNA CARTA';
     const text = selected.length === 1
@@ -112,9 +140,10 @@ function createExperienceEngine(options = {}) {
       : selected.length === 2
         ? `${question} ${selected[0].name} muestra ${meanings}. En conjunto, ambas cartas piden observar la relación entre lo que ocurre y el siguiente paso. ${advice}`
         : `${question} ${selected[0].name}, ${selected[1].name} y ${selected[2].name} construyen una lectura profunda: ${meanings}. Integra el contexto, la tensión y la acción posible antes de decidir. ${advice}`;
-    const fullText = clean(text);
+    const gratitude = job.giftId || job.gift ? 'Gracias por enviar este regalo y apoyar el proyecto de LIRIEN. Tu participación ayuda a que este espacio siga creciendo.' : '';
+    const fullText = clean([text, gratitude].filter(Boolean).join(' '));
     const shortText = job.responseMode === 'brief' ? `${fullText.split(/(?<=[.!?])\s+/)[0]}.` : fullText.slice(0, 420);
-    return { title, cardNames: names, shortText, fullText };
+    return { title, cardNames: names, cardSegments, gratitude, shortText, fullText };
   }
 
   function finish() {
@@ -133,8 +162,9 @@ function createExperienceEngine(options = {}) {
     onReading(reading);
     if (job.tts !== false) Promise.resolve(speak(job.responseMode === 'brief' ? response.shortText : response.fullText, { deep: Boolean(job.deep), enabled: true })).catch(() => {});
     if (timer) clearTimeout(timer);
-    if (durationMs === 0) finish();
-    else timer = setTimeout(finish, durationMs);
+    const readingDurationMs = durationMs === 0 ? 0 : durationMs * (selected.length >= 3 ? 3 : selected.length === 2 ? 2 : 1);
+    if (readingDurationMs === 0) finish();
+    else timer = setTimeout(finish, readingDurationMs);
   }
 
   function enqueue(job) {
@@ -169,7 +199,18 @@ function createExperienceEngine(options = {}) {
       const comment = clean(event.comment);
       const classification = classifyComment(comment);
       if (classification.usable && user !== '@usuario') questions.set(user, comment);
-      return { handled: true, kind: 'chat', classification };
+      if (classification.usable && user !== '@usuario' && !onCooldown('question:global', socialCooldownSec)) {
+        const baseResponse = baseQuestionResponseFor(user, comment);
+        onSocialResponse(baseResponse);
+        return { handled: true, kind: 'chat', classification, social: baseResponse };
+      }
+      if (!classification.usable && user !== '@usuario' && !onCooldown('social:global', socialCooldownSec)) {
+        const inviteFollow = event.isFollower !== true && Math.random() < socialInviteRate;
+        const social = socialResponseFor(user, comment, inviteFollow);
+        onSocialResponse(social);
+        return { handled: true, kind: 'chat', classification, social };
+      }
+      return { handled: true, kind: 'chat', classification, social: null };
     }
     if (event?.type === 'follow') {
       const action = actionFor('follow', { name: 'NUEVO SEGUIDOR', cards: 1, animation: 'violet', responseMode: 'brief', cooldownSec: 30 });
@@ -219,4 +260,4 @@ function createExperienceEngine(options = {}) {
   return { handle, enqueue, reset, getState: () => ({ active, queueLength: queue.length, tapCount, eligibleUsers: [...eligibleUsers], selectionBag: [...selectionBag] }) };
 }
 
-module.exports = { BASE_QUESTION, classifyComment, createExperienceEngine };
+module.exports = { BASE_QUESTION, classifyComment, createExperienceEngine, socialResponseFor, baseQuestionResponseFor };

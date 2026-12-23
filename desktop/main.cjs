@@ -198,6 +198,20 @@ function applyExperienceReading(reading) {
   liveState.timestamp = Date.now();
   broadcastOverlayState('reading', { reading });
 }
+function applySocialResponse(response) {
+  liveState.activeEvent = 'LIRIEN RESPONDE';
+  liveState.activeUser = response.user || '@usuario';
+  liveState.activeGift = '';
+  liveState.cards = 0;
+  liveState.cardNames = [];
+  liveState.readingTitle = response.kind === 'question' ? 'CONSEJO BASE' : response.inviteFollow ? 'INVITACIÓN A PARTICIPAR' : 'MENSAJE DE LIRIEN';
+  liveState.readingText = response.text || 'Hola, bienvenida a LIRIEN.';
+  liveState.animation = 'ambient';
+  liveState.ticker = `${liveState.readingTitle} · ${liveState.activeUser}`;
+  liveState.readingActive = false;
+  liveState.timestamp = Date.now();
+  broadcastOverlayState('socialResponse', { response });
+}
 function finishExperienceReading(state = {}) {
   liveState.readingActive = false;
   liveState.readingQueue = Number(state.queueLength || 0);
@@ -347,7 +361,7 @@ else {
     if (win.isMinimized()) win.restore();
     win.focus();
   });
-  app.whenReady().then(async () => { loadGiftConfig(); loadActionRules(); loadOverlayLayout(); experienceEngine = createExperienceEngine({ cards: oracleCards, actions: actionRules, durationMs: 1200, onReading: applyExperienceReading, onReadingEnd: finishExperienceReading, speak: (text, speechOptions = {}) => speechOptions.enabled === false ? undefined : tts.speak(text, { voice: 'local', language: 'es' }) }); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
+  app.whenReady().then(async () => { loadGiftConfig(); loadActionRules(); loadOverlayLayout(); experienceEngine = createExperienceEngine({ cards: oracleCards, actions: actionRules, durationMs: 1200, onReading: applyExperienceReading, onReadingEnd: finishExperienceReading, onSocialResponse: applySocialResponse, socialCooldownSec: 18, socialInviteRate: 0.25, speak: (text, speechOptions = {}) => speechOptions.enabled === false ? undefined : tts.speak(text, { voice: 'local', language: 'es' }) }); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
   ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: tts.status().available, tts: tts.status(), overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), verticalWindowSize: { width: 360, height: 640 }, outputResolution: '1080x1920', outputAspectRatio: '9:16', tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: tiktokAuth?.status?.() }));
   ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });

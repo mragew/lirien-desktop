@@ -1,5 +1,6 @@
 export type MaraDomain = "personal" | "business" | "relationships";
 export type SpreadSize = 1 | 2 | 3;
+export type MaraOrientation = "upright" | "reversed";
 export type SpreadKind =
   | "single-focus"
   | "origin-direction"
@@ -40,6 +41,7 @@ export type ReadingQuestion = {
   text: string;
   domain?: MaraDomain;
   spreadSize?: SpreadSize;
+  orientations?: MaraOrientation[];
 };
 
 export type ReadingPosition = {
@@ -51,6 +53,7 @@ export type ReadingPosition = {
 export type SelectedCard = {
   card: MaraCard;
   position: ReadingPosition;
+  orientation: MaraOrientation;
 };
 
 export type MaraReading = {
@@ -254,7 +257,11 @@ export class MaraOracleEngine {
       domain,
       spread: spread.kind,
       positions: spread.positions,
-      cards: cards.map((card, index) => ({ card, position: spread.positions[index] })),
+      cards: cards.map((card, index) => ({
+        card,
+        position: spread.positions[index],
+        orientation: question.orientations?.[index] === "reversed" ? "reversed" : "upright",
+      })),
       focus,
       cautions,
     };

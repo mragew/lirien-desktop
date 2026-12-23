@@ -82,6 +82,13 @@ function useOverlayLayout(preview: boolean) {
 }
 
 function layoutStyle(item: OverlayLayout[OverlayLayoutKey]): CSSProperties {
+  const alpha = Math.max(0, Math.min(1, item.backgroundOpacity ?? 0.9));
+  const backgrounds: Record<string, string> = {
+    transparent: "transparent",
+    panel: `rgba(20, 10, 31, ${alpha})`,
+    violet: `rgba(94, 45, 137, ${alpha})`,
+    cyan: `rgba(24, 75, 91, ${alpha})`,
+  };
   return {
     left: `${item.x}%`, top: `${item.y}%`, width: `${item.width}%`, height: `${item.height}%`,
     opacity: item.visible ? item.opacity : 0,
@@ -89,9 +96,13 @@ function layoutStyle(item: OverlayLayout[OverlayLayoutKey]): CSSProperties {
     transform: `${item.rotation ? `rotate(${item.rotation}deg)` : ""} scale(${item.scale ?? 1})`,
     filter: item.tone ? `hue-rotate(${item.tone}deg)` : undefined,
     animationPlayState: item.animationEnabled === false ? "paused" : "running",
+    pointerEvents: item.active === false ? "none" : undefined,
     ["--overlay-speed" as string]: String(Math.max(0.25, Math.min(3, item.animationSpeed ?? 1))),
     textAlign: item.textAlign || "center",
-    ["--overlay-font-scale" as string]: String(Math.max(0.7, Math.min(1.6, (item.fontSize ?? 100) / 100))),
+    alignItems: item.verticalAlign === "top" ? "flex-start" : item.verticalAlign === "bottom" ? "flex-end" : "center",
+    lineHeight: item.lineHeight || 1.35,
+    background: backgrounds[item.background || "transparent"],
+    ["--overlay-font-scale" as string]: String(Math.max(0.7, Math.min(2.2, (item.fontSize ?? 100) / 100))),
   } as CSSProperties;
 }
 

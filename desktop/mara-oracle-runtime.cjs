@@ -184,7 +184,11 @@ var MaraOracleEngine = class {
       domain,
       spread: spread.kind,
       positions: spread.positions,
-      cards: cards.map((card, index) => ({ card, position: spread.positions[index] })),
+      cards: cards.map((card, index) => ({
+        card,
+        position: spread.positions[index],
+        orientation: question.orientations?.[index] === "reversed" ? "reversed" : "upright"
+      })),
       focus,
       cautions
     };
@@ -312,9 +316,9 @@ var MaraResponseEngine = class {
 function createMaraOracleRuntime(cards) {
   const oracle = new MaraOracleEngine(cards);
   const responder = new MaraResponseEngine();
-  return (question, spreadSize) => {
+  return (question, spreadSize, options = {}) => {
     const size = Math.max(1, Math.min(3, Math.round(Number(spreadSize) || 1)));
-    const reading = oracle.createReading({ text: question, spreadSize: size });
+    const reading = oracle.createReading({ text: question, spreadSize: size, orientations: options.orientations });
     const response = responder.respond(reading);
     return {
       domain: reading.domain,
@@ -322,7 +326,7 @@ function createMaraOracleRuntime(cards) {
       positions: reading.positions,
       focus: reading.focus,
       cautions: reading.cautions,
-      cards: reading.cards.map(({ card, position }) => ({ card, position })),
+      cards: reading.cards.map(({ card, position, orientation }) => ({ card, position, orientation })),
       response
     };
   };

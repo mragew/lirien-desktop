@@ -7,7 +7,9 @@ const { createTikTokAuth } = require('./tiktok-auth.cjs');
 const { LirienLiveConnector } = require('./live-connector.cjs');
 const { createExperienceEngine } = require('./lirien-experience.cjs');
 const { createMaraOracleRuntime } = require('./mara-oracle-runtime.cjs');
+const { createAiInterpreter } = require('./lirien-ai-interpreter.cjs');
 const { defaultActionRules, normalizeAction, normalizeActionRules, giftRulesById } = require('./action-rules.cjs');
+const { createMusicController, normalizeMusicSettings } = require('./music.cjs');
 const tts = require('./tts.cjs');
 const oracleCards = require('../client/src/data/mara-cards.json');
 const APP_VERSION = '1.0.4';
@@ -29,8 +31,9 @@ let presetState = 'ready';
 let serverState = 'stopped';
 let experienceEngine;
 let tiktokAuth;
-const defaultRuntimeSettings = { voice: 'local', responseMode: 'extended', responseDuration: 12, animationIntensity: 'standard', fanClubEnabled: true, autoResponse: true, eventCooldown: 4, socialInviteRate: 0.25, ttsSpeed: 155 };
+const defaultRuntimeSettings = { voice: 'local', responseMode: 'extended', responseDuration: 12, animationIntensity: 'standard', fanClubEnabled: true, autoResponse: true, eventCooldown: 4, socialInviteRate: 0.25, ttsSpeed: 155, ttsVolume: 0.85, cardIntervalMs: 1400, readingRecoveryMs: 700, musicEnabled: false, musicVolume: 0.18, musicDuckedVolume: 0.045, musicTrack: 'audio/lirien-mystic-business.mp3', musicLoop: true, musicPlaying: false };
 let runtimeSettings = { ...defaultRuntimeSettings };
+let music;
 const giftRepeatBuffer = new Map();
 const giftCooldowns = new Map();
 const overlayClients = new Set();
@@ -48,6 +51,7 @@ const defaultGiftConfig = {
 };
 let giftConfig = { ...defaultGiftConfig };
 let actionRules = normalizeActionRules(defaultActionRules);
+const aiInterpreter = process.env.LIRIEN_AI_ENDPOINT || process.env.LIRIEN_AI_API_KEY ? createAiInterpreter() : undefined;
 function normalizeGiftRule(rule = {}) {
   return {
     action: String(rule.action || 'LECTURA LIRIEN'),
@@ -92,24 +96,54 @@ function normalizeRuntimeSettings(settings = {}) {
     eventCooldown: Math.max(0, Math.min(30, Number(settings.eventCooldown ?? defaultRuntimeSettings.eventCooldown))),
     socialInviteRate: Math.max(0, Math.min(1, Number(settings.socialInviteRate ?? defaultRuntimeSettings.socialInviteRate))),
     ttsSpeed: Math.max(80, Math.min(220, Number(settings.ttsSpeed) || defaultRuntimeSettings.ttsSpeed)),
+    ttsVolume: Math.max(0, Math.min(1, Number(settings.ttsVolume ?? defaultRuntimeSettings.ttsVolume))),
+    cardIntervalMs: Math.max(0, Math.min(10000, Number(settings.cardIntervalMs ?? defaultRuntimeSettings.cardIntervalMs))),
+    readingRecoveryMs: Math.max(0, Math.min(10000, Number(settings.readingRecoveryMs ?? defaultRuntimeSettings.readingRecoveryMs))),
+    ...normalizeMusicSettings({ ...defaultRuntimeSettings, ...settings }),
   };
 }
 function loadRuntimeSettings() { try { runtimeSettings = normalizeRuntimeSettings(JSON.parse(fs.readFileSync(runtimeSettingsFile(), 'utf8'))); } catch { runtimeSettings = normalizeRuntimeSettings(defaultRuntimeSettings); } }
 function saveRuntimeSettings(next) { runtimeSettings = normalizeRuntimeSettings(next); try { fs.mkdirSync(path.dirname(runtimeSettingsFile()), { recursive: true }); fs.writeFileSync(runtimeSettingsFile(), JSON.stringify(runtimeSettings, null, 2)); } catch {} return runtimeSettings; }
 const defaultOverlayLayout = {
-  brand: { label: 'Logo y encabezado', visible: true, x: 5, y: 2, width: 90, height: 8, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
-  hero: { label: 'Holograma de LIRIEN', visible: true, x: 5, y: 9, width: 90, height: 45, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
-  question: { label: 'Pregunta', visible: true, x: 54, y: 29, width: 41, height: 6, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
-  card: { label: 'Carta', visible: true, x: 68, y: 36, width: 22, height: 16, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
-  response: { label: 'Respuesta', visible: true, x: 54, y: 53, width: 42, height: 15, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
-  ticker: { label: 'Ticker de eventos', visible: true, x: 5, y: 36.5, width: 90, height: 3.2, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
-  fanTicker: { label: 'Ticker Fan Club', visible: true, x: 5, y: 40, width: 90, height: 3.2, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
-  footer: { label: 'Cuaderno y fila', visible: true, x: 54, y: 70, width: 42, height: 20, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
+  brand: { label: 'Logo y encabezado', visible: true, active: true, locked: true, critical: true, x: 5, y: 2, width: 90, height: 8, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 105, lineHeight: 1.1, background: 'panel', backgroundOpacity: .9 },
+  hero: { label: 'Holograma de LIRIEN', visible: true, active: true, locked: true, critical: true, x: 5, y: 9, width: 90, height: 45, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 100, lineHeight: 1.35, background: 'transparent', backgroundOpacity: .9 },
+  question: { label: 'Pregunta', visible: true, active: true, locked: false, critical: false, x: 54, y: 29, width: 41, height: 6, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 115, lineHeight: 1.15, background: 'panel', backgroundOpacity: .9 },
+  card: { label: 'Carta', visible: true, active: true, locked: false, critical: false, x: 68, y: 36, width: 22, height: 16, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 115, lineHeight: 1.1, background: 'panel', backgroundOpacity: .9 },
+  response: { label: 'Respuesta', visible: true, active: true, locked: false, critical: false, x: 54, y: 53, width: 42, height: 15, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 125, lineHeight: 1.4, background: 'panel', backgroundOpacity: .9 },
+  ticker: { label: 'Ticker de eventos', visible: true, active: true, locked: false, critical: false, x: 5, y: 36.5, width: 90, height: 3.2, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 105, lineHeight: 1.1, background: 'panel', backgroundOpacity: .9 },
+  fanTicker: { label: 'Ticker Fan Club', visible: true, active: true, locked: false, critical: false, x: 5, y: 40, width: 90, height: 3.2, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 105, lineHeight: 1.1, background: 'panel', backgroundOpacity: .9 },
+  footer: { label: 'Cuaderno y fila', visible: true, active: true, locked: false, critical: false, x: 54, y: 70, width: 42, height: 20, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 105, lineHeight: 1.25, background: 'panel', backgroundOpacity: .9 },
 };
 let overlayLayout = { ...defaultOverlayLayout };
 function overlayLayoutFile() { return path.join(app.getPath('userData'), 'lirien-overlay-layout.json'); }
-function loadOverlayLayout() { try { const saved = JSON.parse(fs.readFileSync(overlayLayoutFile(), 'utf8')); overlayLayout = Object.fromEntries(Object.entries(defaultOverlayLayout).map(([key, item]) => [key, { ...item, ...(saved[key] || {}) }])); } catch {} }
-function saveOverlayLayout(next) { overlayLayout = Object.fromEntries(Object.entries(defaultOverlayLayout).map(([key, item]) => [key, { ...item, ...(next?.[key] || {}) }])); try { fs.mkdirSync(path.dirname(overlayLayoutFile()), { recursive: true }); fs.writeFileSync(overlayLayoutFile(), JSON.stringify(overlayLayout, null, 2)); } catch {} return overlayLayout; }
+function overlayLayoutLimits(key) {
+  const limits = { x: { min: 0, max: 94 }, y: { min: 0, max: 94 }, width: { min: 4, max: 95 }, height: { min: 2, max: 50 }, opacity: { min: 0, max: 1 }, rotation: { min: -12, max: 12 }, scale: { min: .25, max: 2 }, fontSize: { min: 70, max: 220 }, lineHeight: { min: .9, max: 1.8 }, animationSpeed: { min: .25, max: 3 }, backgroundOpacity: { min: 0, max: 1 } };
+  if (key === 'brand') { limits.width = { min: 60, max: 95 }; limits.height = { min: 5, max: 14 }; limits.fontSize = { min: 90, max: 130 }; }
+  if (key === 'hero') { limits.width = { min: 60, max: 95 }; limits.height = { min: 25, max: 55 }; }
+  if (key === 'question') { limits.height = { min: 4, max: 14 }; limits.fontSize = { min: 85, max: 180 }; }
+  if (key === 'card') { limits.width = { min: 12, max: 36 }; limits.height = { min: 10, max: 30 }; }
+  if (key === 'response') { limits.height = { min: 10, max: 28 }; limits.fontSize = { min: 85, max: 180 }; }
+  if (key === 'ticker' || key === 'fanTicker') { limits.height = { min: 2, max: 8 }; limits.fontSize = { min: 80, max: 150 }; }
+  if (key === 'footer') limits.height = { min: 12, max: 30 };
+  return limits;
+}
+function clampOverlayLayoutItem(item, key) {
+  const limits = overlayLayoutLimits(key);
+  for (const field of Object.keys(limits)) {
+    const value = Number(item[field]);
+    if (!Number.isFinite(value)) continue;
+    item[field] = Math.max(limits[field].min, Math.min(limits[field].max, value));
+  }
+  item.limits = limits;
+  return item;
+}
+function mergeOverlayLayoutItem(item, key, saved = {}) {
+  const merged = clampOverlayLayoutItem({ ...item, ...(saved || {}) }, key);
+  if (item.critical) { merged.critical = true; merged.locked = true; }
+  return merged;
+}
+function loadOverlayLayout() { try { const saved = JSON.parse(fs.readFileSync(overlayLayoutFile(), 'utf8')); overlayLayout = Object.fromEntries(Object.entries(defaultOverlayLayout).map(([key, item]) => [key, mergeOverlayLayoutItem(item, key, saved[key])])); } catch {} }
+function saveOverlayLayout(next) { overlayLayout = Object.fromEntries(Object.entries(defaultOverlayLayout).map(([key, item]) => [key, mergeOverlayLayoutItem(item, key, next?.[key])])); try { fs.mkdirSync(path.dirname(overlayLayoutFile()), { recursive: true }); fs.writeFileSync(overlayLayoutFile(), JSON.stringify(overlayLayout, null, 2)); } catch {} return overlayLayout; }
 
 const liveState = {
   version: '1.0.4', connection: 'waiting', username: '@mragew.games', roomId: undefined,
@@ -141,7 +175,7 @@ function assetStatus() {
 }
 function mimeType(filePath) {
   const ext = path.extname(filePath).toLowerCase();
-  return ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2' })[ext] || 'application/octet-stream';
+  return ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' })[ext] || 'application/octet-stream';
 }
 function updateState(type, data = {}) {
   if (type === 'viewers') {
@@ -216,6 +250,8 @@ function applyExperienceReading(reading) {
   liveState.readingAdvice = response.advice || '';
   liveState.readingDisclaimer = response.disclaimer || '';
   liveState.gratitude = response.gratitude || '';
+  liveState.responseSource = reading.responseSource || response.aiSource || 'local';
+  liveState.aiStatus = response.aiStatus || 'local';
   liveState.domain = reading.domain || '';
   liveState.spread = reading.spread || '';
   liveState.positions = Array.isArray(reading.positions) ? reading.positions : [];
@@ -400,10 +436,17 @@ else {
     if (win.isMinimized()) win.restore();
     win.focus();
   });
-  app.whenReady().then(async () => { loadRuntimeSettings(); loadGiftConfig(); loadActionRules(); loadOverlayLayout(); experienceEngine = createExperienceEngine({ cards: oracleCards, actions: actionRules, createAdvancedReading: createMaraOracleRuntime(oracleCards), getSettings: () => ({ durationMs: runtimeSettings.responseDuration * 1000, socialCooldownSec: runtimeSettings.eventCooldown, socialInviteRate: runtimeSettings.socialInviteRate, autoResponse: runtimeSettings.autoResponse, fanClubEnabled: runtimeSettings.fanClubEnabled, animationIntensity: runtimeSettings.animationIntensity }), onReading: applyExperienceReading, onReadingEnd: finishExperienceReading, onSocialResponse: applySocialResponse, speak: (text, speechOptions = {}) => speechOptions.enabled === false ? undefined : tts.speak(text, { voice: runtimeSettings.voice, language: 'es', speed: runtimeSettings.ttsSpeed }) }); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
+  app.whenReady().then(async () => { loadRuntimeSettings(); loadGiftConfig(); loadActionRules(); loadOverlayLayout(); music = createMusicController(runtimeSettings, (state) => { runtimeSettings = normalizeRuntimeSettings({ ...runtimeSettings, ...state, musicPlaying: state.musicPlaying }); emitUi('musicState', state); }); experienceEngine = createExperienceEngine({ cards: oracleCards, actions: actionRules, createAdvancedReading: createMaraOracleRuntime(oracleCards), interpretReading: aiInterpreter, getSettings: () => ({ durationMs: runtimeSettings.responseDuration * 1000, socialCooldownSec: runtimeSettings.eventCooldown, socialInviteRate: runtimeSettings.socialInviteRate, autoResponse: runtimeSettings.autoResponse, fanClubEnabled: runtimeSettings.fanClubEnabled, animationIntensity: runtimeSettings.animationIntensity, cardIntervalMs: runtimeSettings.cardIntervalMs, readingRecoveryMs: runtimeSettings.readingRecoveryMs }), onReading: applyExperienceReading, onReadingEnd: finishExperienceReading, onSocialResponse: applySocialResponse, speak: (text, speechOptions = {}) => { if (speechOptions.enabled === false || runtimeSettings.voice === 'silent') return undefined; music?.setDucked(true); emitUi('ttsStart', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); return tts.speak(text, { voice: runtimeSettings.voice, language: 'es', speed: runtimeSettings.ttsSpeed, volume: runtimeSettings.ttsVolume }).finally(() => { music?.setDucked(false); emitUi('ttsEnd', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); }); } }); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
   ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: tts.status().available, tts: tts.status(), overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), verticalWindowSize: { width: 360, height: 640 }, outputResolution: '1080x1920', outputAspectRatio: '9:16', tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: tiktokAuth?.status?.() }));
   ipcMain.handle('mara:get-settings', () => runtimeSettings);
-  ipcMain.handle('mara:set-settings', (_event, settings) => ({ ok: true, settings: saveRuntimeSettings(settings || {}) }));
+  ipcMain.handle('mara:set-settings', (_event, settings) => { const next = saveRuntimeSettings(settings || {}); music?.setSettings(next); return { ok: true, settings: runtimeSettings }; });
+  ipcMain.handle('mara:music-state', () => music?.getState() || normalizeMusicSettings(runtimeSettings));
+  ipcMain.handle('mara:music-play', () => music?.play() || normalizeMusicSettings(runtimeSettings));
+  ipcMain.handle('mara:music-pause', () => music?.pause() || normalizeMusicSettings(runtimeSettings));
+  ipcMain.handle('mara:music-resume', () => music?.resume() || normalizeMusicSettings(runtimeSettings));
+  ipcMain.handle('mara:music-stop', () => music?.stop() || normalizeMusicSettings(runtimeSettings));
+  ipcMain.handle('mara:music-settings', (_event, settings) => { const next = music?.setSettings(settings || {}) || normalizeMusicSettings({ ...runtimeSettings, ...(settings || {}) }); saveRuntimeSettings({ ...runtimeSettings, ...next }); return next; });
+  ipcMain.handle('mara:test-tts', async () => { if (runtimeSettings.voice === 'silent') return { ok: false, error: 'El modo de voz está configurado como silencioso.' }; music?.setDucked(true); emitUi('ttsStart', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); try { return await tts.speak('Esta es una prueba de voz de LIRIEN.', { voice: runtimeSettings.voice, language: 'es', speed: runtimeSettings.ttsSpeed, volume: runtimeSettings.ttsVolume }); } finally { music?.setDucked(false); emitUi('ttsEnd', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); } });
   ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:open-vertical-window', async () => { const ok = await startOverlayServer(); return { ok: ok && openVerticalWindow(), verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), outputResolution: '1080x1920', outputAspectRatio: '9:16' }; });

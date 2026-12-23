@@ -67,6 +67,7 @@ function createExperienceEngine(options = {}) {
   const onReadingEnd = typeof options.onReadingEnd === 'function' ? options.onReadingEnd : () => {};
   const onSocialResponse = typeof options.onSocialResponse === 'function' ? options.onSocialResponse : () => {};
   const createAdvancedReading = typeof options.createAdvancedReading === 'function' ? options.createAdvancedReading : undefined;
+  const interpretReading = typeof options.interpretReading === 'function' ? options.interpretReading : undefined;
   const speak = typeof options.speak === 'function' ? options.speak : () => {};
   const getSettings = typeof options.getSettings === 'function' ? options.getSettings : () => ({ durationMs: options.durationMs ?? 1200, socialCooldownSec: options.socialCooldownSec ?? 18, socialInviteRate: options.socialInviteRate ?? 0.25, autoResponse: true, fanClubEnabled: true });
   function settings() { return getSettings() || {}; }
@@ -132,7 +133,7 @@ function createExperienceEngine(options = {}) {
     const names = selected.map((card) => card.name).join(' · ');
     const meanings = selected.map((card) => clean(card.centralMeaning || card.baseAdvice)).join(' Luego, ');
     const advice = clean(selected.map((card) => card.baseAdvice || card.centralMeaning).join(' '));
-    const cardSegments = selected.map((card) => ({ name: card.name, meaning: clean(card.centralMeaning || card.baseAdvice), advice: clean(card.baseAdvice || card.centralMeaning) }));
+    const cardSegments = selected.map((card) => ({ name: card.name, position: '', orientation: 'upright', meaning: clean(card.centralMeaning || card.baseAdvice), advice: clean(card.baseAdvice || card.centralMeaning) }));
     const question = clean(job.question || BASE_QUESTION);
     const title = selected.length === 3 ? 'LECTURA PROFUNDA' : selected.length === 2 ? 'DOS CARTAS' : 'UNA CARTA';
     const text = selected.length === 1
@@ -157,29 +158,54 @@ function createExperienceEngine(options = {}) {
     const job = queue.shift();
     active = true;
     const advanced = createAdvancedReading ? createAdvancedReading(job.question || BASE_QUESTION, job.cards) : undefined;
-    const selected = advanced?.cards?.map(({ card }) => card) || chooseCards(job.cards);
+    const selectedEntries = advanced?.cards || chooseCards(job.cards).map((card) => ({ card, position: undefined, orientation: 'upright' }));
+    const selected = selectedEntries.map((entry) => entry.card || entry);
     const baseResponse = advanced?.response
       ? {
         ...advanced.response,
         cardNames: selected.map((card) => card.name).join(' · '),
-        cardSegments: advanced.cards.map(({ card, position }, index) => ({ name: card.name, position: position.label, meaning: clean(card.centralMeaning || card.baseAdvice), advice: clean(advanced.response.cardSummaries[index] || card.baseAdvice || card.centralMeaning) })),
+        cardSegments: selectedEntries.map(({ card, position, orientation }, index) => ({ name: card.name, position: position?.label || '', orientation: orientation || 'upright', meaning: clean(card.centralMeaning || card.baseAdvice), advice: clean(advanced.response.cardSummaries[index] || card.baseAdvice || card.centralMeaning) })),
       }
       : buildText(job, selected);
     const gratitude = job.giftId || job.gift ? 'Gracias por enviar este regalo y apoyar el proyecto de LIRIEN. Tu participación ayuda a que este espacio siga creciendo.' : '';
     const response = gratitude && !baseResponse.fullText.includes(gratitude) ? { ...baseResponse, gratitude, fullText: clean(`${baseResponse.fullText} ${gratitude}`) } : { ...baseResponse, gratitude: baseResponse.gratitude || '' };
-    const reading = { ...job, animationIntensity: settings().animationIntensity || 'standard', domain: advanced?.domain, spread: advanced?.spread, positions: advanced?.positions, focus: advanced?.focus, cautions: advanced?.cautions, cards: selected, response, queueLength: queue.length, active: true };
-    onReading(reading);
-    if (job.tts !== false) Promise.resolve(speak((job.responseMode || settings().responseMode) === 'brief' ? response.shortText : response.fullText, { deep: Boolean(job.deep), enabled: true })).catch(() => {});
-    if (timer) clearTimeout(timer);
-    const durationMs = Math.max(0, Number(settings().durationMs ?? 1200));
-    const readingDurationMs = durationMs === 0 ? 0 : durationMs * (selected.length >= 3 ? 3 : selected.length === 2 ? 2 : 1);
-    if (readingDurationMs === 0) finish();
-    else timer = setTimeout(finish, readingDurationMs);
+    const emitReading = (finalResponse, aiStatus = 'local') => {
+      const reading = { ...job, animationIntensity: settings().animationIntensity || 'standard', domain: advanced?.domain, spread: advanced?.spread, positions: advanced?.positions, focus: advanced?.focus, cautions: advanced?.cautions, cards: selected, cardDetails: selectedEntries, response: finalResponse, responseSource: aiStatus, queueLength: queue.length, active: true };
+      onReading(reading);
+      if (job.tts !== false) Promise.resolve(speak((job.responseMode || settings().responseMode) === 'brief' ? finalResponse.shortText : finalResponse.fullText, { deep: Boolean(job.deep), enabled: true })).catch(() => {});
+      if (timer) clearTimeout(timer);
+      const durationMs = Math.max(0, Number(settings().durationMs ?? 1200));
+      const cardIntervalMs = Math.max(0, Number(settings().cardIntervalMs ?? 0));
+      const recoveryMs = Math.max(0, Number(settings().readingRecoveryMs ?? 0));
+      const cardCount = selected.length || 1;
+      const readingDurationMs = durationMs === 0 ? 0 : (durationMs * cardCount) + (cardIntervalMs * Math.max(0, cardCount - 1)) + recoveryMs;
+      if (readingDurationMs === 0) finish();
+      else timer = setTimeout(finish, readingDurationMs);
+    };
+    if (interpretReading) {
+      Promise.resolve(interpretReading({ job, reading: { ...job, domain: advanced?.domain, spread: advanced?.spread, positions: advanced?.positions, cards: selected, cardDetails: selectedEntries }, fallback: response }))
+        .then((interpreted) => emitReading(interpreted?.fullText ? { ...response, ...interpreted } : response, interpreted?.aiStatus || 'fallback'))
+        .catch(() => emitReading({ ...response, aiStatus: 'fallback', aiSource: 'local' }, 'fallback'));
+      return;
+    }
+    emitReading(response, 'local');
+  }
+
+  function priorityValue(priority) {
+    return PRIORITY_RANK[priority] ?? PRIORITY_RANK.low;
+  }
+
+  function reorderQueue() {
+    queue.sort((left, right) => {
+      const priorityDifference = priorityValue(right.priority) - priorityValue(left.priority);
+      if (priorityDifference !== 0) return priorityDifference;
+      return Number(left.enqueuedAt || 0) - Number(right.enqueuedAt || 0);
+    });
   }
 
   function enqueue(job) {
     const normalizedPriority = job.priority === 'immediate' || job.immediate ? 'immediate' : (Object.prototype.hasOwnProperty.call(PRIORITY_RANK, job.priority) ? job.priority : 'low');
-    const normalizedJob = { ...job, user: rememberUser(job.user), priority: normalizedPriority };
+    const normalizedJob = { ...job, user: rememberUser(job.user), priority: normalizedPriority, enqueuedAt: Date.now() };
     if (normalizedJob.immediate && active) {
       queue.unshift(normalizedJob);
       if (timer) clearTimeout(timer);
@@ -187,17 +213,22 @@ function createExperienceEngine(options = {}) {
       active = false;
       onReadingEnd({ queueLength: queue.length });
     } else {
-      queue.push(normalizedJob);
-      const move = Math.max(0, Math.floor(Number(normalizedJob.queueMove) || 0));
-      if (move > 0 && queue.length > 1) {
-        const [queuedJob] = queue.splice(queue.length - 1, 1);
-        queue.splice(Math.max(0, queue.length - move), 0, queuedJob);
+      const existingIndex = queue.findIndex((queuedJob) => queuedJob.user === normalizedJob.user);
+      if (existingIndex >= 0) {
+        const existing = queue[existingIndex];
+        const mergedPriority = priorityValue(normalizedJob.priority) >= priorityValue(existing.priority) ? normalizedJob.priority : existing.priority;
+        queue[existingIndex] = {
+          ...existing,
+          ...normalizedJob,
+          priority: mergedPriority,
+          cards: Math.max(Number(existing.cards) || 0, Number(normalizedJob.cards) || 0),
+          queueMove: Math.max(Number(existing.queueMove) || 0, Number(normalizedJob.queueMove) || 0),
+          enqueuedAt: existing.enqueuedAt,
+        };
+      } else {
+        queue.push(normalizedJob);
       }
-      const priorityIndex = queue.findIndex((queuedJob) => (PRIORITY_RANK[queuedJob.priority] || 0) < PRIORITY_RANK[normalizedPriority]);
-      if (priorityIndex >= 0) {
-        const [prioritizedJob] = queue.splice(queue.length - 1, 1);
-        queue.splice(priorityIndex, 0, prioritizedJob);
-      }
+      reorderQueue();
     }
     processNext();
     return { queued: true, active, queueLength: queue.length + (active ? 1 : 0) };
@@ -205,6 +236,10 @@ function createExperienceEngine(options = {}) {
 
   function handle(event, rule) {
     const user = rememberUser(event?.user);
+    const technicalEvents = new Set(['viewers', 'connection', 'reconnect', 'disconnect', 'error', 'streamEnd']);
+    if (technicalEvents.has(event?.type)) {
+      return { handled: true, kind: event.type, technical: true, generated: false };
+    }
     if (event?.type === 'chat') {
       const comment = clean(event.comment);
       const classification = classifyComment(comment);
@@ -238,7 +273,7 @@ function createExperienceEngine(options = {}) {
       while (action.enabled && tapCount >= action.threshold) {
         tapCount -= action.threshold;
         const selectedUser = chooseEligibleUser(user);
-        if (!onCooldown('taps2000', action.cooldownSec)) generated.push(enqueue({ kind: 'taps2000', user: selectedUser, question: questionFor(selectedUser, action, '¿Qué necesita ordenar hoy la persona seleccionada?'), cards: action.cards, animation: action.animation, title: action.name || `${action.threshold.toLocaleString('es-CO')} TAP TAPS`, deep: action.responseMode === 'deep', responseMode: action.responseMode, priority: action.priority || 'low', queueMove: action.queueMove, immediate: action.immediate, tts: action.tts }));
+        generated.push(enqueue({ kind: 'taps2000', user: selectedUser, question: questionFor(selectedUser, action, '¿Qué necesita ordenar hoy la persona seleccionada?'), cards: action.cards, animation: action.animation, title: action.name || `${action.threshold.toLocaleString('es-CO')} TAP TAPS`, deep: action.responseMode === 'deep', responseMode: action.responseMode, priority: action.priority || 'low', queueMove: action.queueMove, immediate: action.immediate, tts: action.tts }));
       }
       return { handled: true, kind: 'like', tapCount, generated };
     }
@@ -249,7 +284,7 @@ function createExperienceEngine(options = {}) {
       return enqueue({ kind: 'member', user, question: questionFor(user, action, '¿Qué movimiento merece una mirada más profunda?'), cards: action.cards, animation: action.animation, title: action.name || 'QUIÉREME · FAN CLUB', deep: action.responseMode === 'deep', responseMode: action.responseMode, priority: action.priority || 'medium', queueMove: action.queueMove, immediate: action.immediate, tts: action.tts });
     }
     if (event?.type === 'gift') {
-      if (!rule || rule.enabled === false || !Number(rule.cards)) return { handled: true, kind: 'gift', configured: false, cards: 0 };
+      if (!event.giftId || !rule || rule.enabled === false || !Number(rule.cards)) return { handled: true, kind: 'gift', configured: false, cards: 0, reason: !event.giftId ? 'missing-gift-id' : 'no-rule' };
       if (onCooldown(`gift:${event.giftId || event.gift}:${user}`, rule.cooldownSec)) return { handled: true, kind: 'gift', configured: true, suppressed: true };
       return enqueue({ kind: 'gift', user, gift: event.gift, giftId: event.giftId, question: questionFor(user, rule, `¿Qué revela ${event.gift || 'este regalo'} sobre tu momento actual?`), cards: Number(rule.cards), queueMove: Number(rule.queueMove || 0), animation: rule.animation || 'rose', title: rule.action || rule.name || 'LECTURA LIRIEN', deep: rule.responseMode === 'deep' || Number(rule.cards) >= 3, responseMode: rule.responseMode, priority: rule.priority || defaultGiftPriority(event.gift || rule.giftName, rule), immediate: rule.immediate, tts: rule.tts });
     }
@@ -272,7 +307,19 @@ function createExperienceEngine(options = {}) {
     if (timer) clearTimeout(timer);
   }
 
-  return { handle, enqueue, reset, getState: () => ({ active, queueLength: queue.length, tapCount, eligibleUsers: [...eligibleUsers], selectionBag: [...selectionBag] }) };
+  return {
+    handle,
+    enqueue,
+    reset,
+    getState: () => ({
+      active,
+      queueLength: queue.length,
+      queue: queue.map(({ enqueuedAt, ...job }) => ({ ...job })),
+      tapCount,
+      eligibleUsers: [...eligibleUsers],
+      selectionBag: [...selectionBag],
+    }),
+  };
 }
 
 module.exports = { BASE_QUESTION, classifyComment, createExperienceEngine, socialResponseFor, baseQuestionResponseFor };

@@ -16,6 +16,9 @@ Esta fase convierte los criterios críticos del contrato y de la aceptación de 
 - existencia de exactamente 20 cartas, IDs no duplicados e imagen JPG correspondiente;
 - existencia del holograma aprobado y del logo de AGEW MARK;
 - presencia en el contrato de las seis reglas absolutas: seguir, 2.000 tap tap, Quiéreme/Fan Club, Rosita, Rosquilla y Corazón en las manos;
+- protección del motor para exigir `giftId` real antes de generar una lectura;
+- precondiciones de autorización TikTok y LIVE activo antes de cargar el catálogo real;
+- existencia del endpoint público de health del overlay;
 - salida con código distinto de cero si alguna condición falla.
 
 La prueba `desktop/preflight.test.cjs` integra este control con Node Test.
@@ -23,7 +26,7 @@ La prueba `desktop/preflight.test.cjs` integra este control con Node Test.
 ## Validación ejecutada en Sandbox
 
 - `node desktop/preflight.cjs`: aprobado.
-- `node --test desktop/preflight.test.cjs desktop/lirien-experience.test.cjs`: 6 pruebas aprobadas.
+- `node --test desktop/*.test.cjs`: 46 pruebas aprobadas, incluyendo usuario X, IA con fallback y giftId obligatorio.
 - `pnpm test`: 123 pruebas aprobadas.
 - `pnpm check`: aprobado.
 - `node --check` de los módulos CommonJS principales y del preflight: aprobado.

@@ -30,6 +30,32 @@ test('cada bloque de 2000 taps genera una lectura para una persona elegible', ()
   assert.equal(readings[0].cards.length, 1);
 });
 
+test('los eventos técnicos y el contador de viewers nunca generan cartas', () => {
+  const { engine, readings } = setup();
+  for (const type of ['viewers', 'connection', 'reconnect', 'disconnect', 'error', 'streamEnd']) {
+    const result = engine.handle({ type, count: 999, connected: true });
+    assert.equal(result.technical, true);
+    assert.equal(result.generated, false);
+  }
+  assert.equal(readings.length, 0);
+});
+
+test('4.000 taps generan dos lecturas aunque exista cooldown social', () => {
+  const readings = [];
+  const engine = createExperienceEngine({
+    cards,
+    durationMs: 0,
+    actions: { taps2000: { cards: 1, threshold: 2000, cooldownSec: 60, enabled: true } },
+    onReading: (reading) => readings.push(reading),
+  });
+  engine.handle({ type: 'chat', user: '@ana', comment: 'Pregunta A' });
+  engine.handle({ type: 'chat', user: '@bia', comment: 'Pregunta B' });
+  engine.handle({ type: 'like', user: '@ana', count: 4000 });
+  assert.equal(readings.length, 2);
+  assert.equal(readings[0].kind, 'taps2000');
+  assert.equal(readings[1].kind, 'taps2000');
+});
+
 test('Quiéreme, Rosita, Rosquilla y Corazón en las manos respetan sus cantidades', () => {
   const { engine, readings } = setup();
   engine.handle({ type: 'member', user: '@fan' });
@@ -44,6 +70,14 @@ test('regalo no configurado se registra sin generar lectura', () => {
   const { engine, readings } = setup();
   const result = engine.handle({ type: 'gift', user: '@visitante', gift: 'Regalo nuevo', giftId: '999' }, undefined);
   assert.equal(result.configured, false);
+  assert.equal(readings.length, 0);
+});
+
+test('un nombre visible sin giftId real nunca activa una lectura', () => {
+  const { engine, readings } = setup();
+  const result = engine.handle({ type: 'gift', user: '@visitante', gift: 'Rosita' }, { cards: 1, cooldownSec: 0 });
+  assert.equal(result.configured, false);
+  assert.equal(result.reason, 'missing-gift-id');
   assert.equal(readings.length, 0);
 });
 

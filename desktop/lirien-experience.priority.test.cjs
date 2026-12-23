@@ -45,3 +45,17 @@ test('Rosita queda media y Rosquilla alta aunque ambas usen regalos configurados
   assert.equal(readings[0].priority, 'medium');
   assert.equal(readings[1].priority, 'high');
 });
+
+test('un usuario pendiente no se duplica y su regalo eleva la lectura existente', () => {
+  const readings = [];
+  const engine = createExperienceEngine({ cards, durationMs: 1000, onReading: (reading) => readings.push(reading) });
+  engine.enqueue({ kind: 'follow', user: '@activa', cards: 1, priority: 'low' });
+  engine.enqueue({ kind: 'follow', user: '@pendiente', cards: 1, priority: 'low' });
+  engine.enqueue({ kind: 'gift', user: '@pendiente', gift: 'Rosquilla', giftId: 'donut-real', cards: 2, priority: 'high', queueMove: 2 });
+  const state = engine.getState();
+  assert.equal(state.queueLength, 1);
+  assert.equal(state.queue[0].user, '@pendiente');
+  assert.equal(state.queue[0].priority, 'high');
+  assert.equal(state.queue[0].cards, 2);
+  assert.equal(state.queue[0].giftId, 'donut-real');
+});

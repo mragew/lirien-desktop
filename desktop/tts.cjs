@@ -18,6 +18,11 @@ function stop() {
   return { ok: true };
 }
 
+function normalizeVolume(value = 1) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(0, Math.min(1, number)) : 1;
+}
+
 function speak(text = DEFAULT_TEXT, options = {}) {
   const cleanText = sanitizeText(text);
   if (!cleanText) return Promise.resolve({ ok: false, error: 'No hay texto para reproducir.' });
@@ -29,13 +34,14 @@ function speak(text = DEFAULT_TEXT, options = {}) {
     let args;
     if (process.platform === 'win32') {
       const rate = Number(options.rate || 0);
+      const volume = Math.round(normalizeVolume(options.volume) * 100);
       const escaped = cleanText.replace(/'/g, "''");
-      const script = `$speaker = New-Object System.Speech.Synthesis.SpeechSynthesizer; $speaker.Rate = ${Math.max(-10, Math.min(10, rate))}; $speaker.Speak('${escaped}'); $speaker.Dispose()`;
+      const script = `$speaker = New-Object System.Speech.Synthesis.SpeechSynthesizer; $speaker.Rate = ${Math.max(-10, Math.min(10, rate))}; $speaker.Volume = ${volume}; $speaker.Speak('${escaped}'); $speaker.Dispose()`;
       command = 'powershell.exe';
       args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script];
     } else {
       command = options.engine || 'espeak';
-      args = ['-v', options.language || 'es', '-s', String(options.speed || 155), cleanText];
+      args = ['-v', options.language || 'es', '-s', String(options.speed || 155), '-a', String(Math.round(normalizeVolume(options.volume) * 200)), cleanText];
     }
 
     activeProcess = spawn(command, args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -57,4 +63,4 @@ function status() {
   };
 }
 
-module.exports = { speak, stop, status, sanitizeText };
+module.exports = { speak, stop, status, sanitizeText, normalizeVolume };

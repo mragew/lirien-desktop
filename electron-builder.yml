@@ -10,8 +10,7 @@ files:
 asar: true
 win:
   icon: build/icon.ico
-  publisherName:
-    - AGEW INDUSTRIES S.A.S.
+  publisherName: AGEW INDUSTRIES S.A.S.
   target:
     - nsis
 artifactName: LIRIEN-Setup-${version}.${ext}

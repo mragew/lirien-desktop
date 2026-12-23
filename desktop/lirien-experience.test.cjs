@@ -79,3 +79,56 @@ test('la bolsa de selección de tap tap no repite personas hasta agotarse', () =
   assert.equal(readings.length, 2);
   assert.notEqual(readings[0].user, readings[1].user);
 });
+
+test('pregunta aleatoria usa una variante y share respeta su regla configurable', () => {
+  const readings = [];
+  const engine = createExperienceEngine({
+    cards,
+    durationMs: 0,
+    actions: { share: { enabled: true, cards: 1, responseMode: 'brief', questionMode: 'random', cooldownSec: 0 } },
+    onReading: (reading) => readings.push(reading),
+  });
+  engine.handle({ type: 'share', user: '@compartido' });
+  assert.equal(readings.length, 1);
+  assert.match(readings[0].question, /^¿/);
+  assert.equal(readings[0].responseMode, 'brief');
+});
+
+test('tts false no invoca voz y respuesta brief limita el texto hablado', () => {
+  const spoken = [];
+  const engine = createExperienceEngine({
+    cards,
+    durationMs: 0,
+    speak: (text) => spoken.push(text),
+    actions: { follow: { cards: 1, responseMode: 'brief', tts: false, cooldownSec: 0 } },
+  });
+  engine.handle({ type: 'follow', user: '@silenciosa' });
+  assert.equal(spoken.length, 0);
+
+  const briefSpoken = [];
+  const briefEngine = createExperienceEngine({
+    cards,
+    durationMs: 0,
+    speak: (text) => briefSpoken.push(text),
+    actions: { follow: { cards: 1, responseMode: 'brief', tts: true, cooldownSec: 0 } },
+  });
+  briefEngine.handle({ type: 'follow', user: '@breve' });
+  assert.equal(briefSpoken.length, 1);
+  assert.equal(briefSpoken[0], briefSpoken[0].split(/(?<=[.!?])\s+/)[0]);
+});
+
+test('queueMove reordena una lectura pendiente e immediate interrumpe la activa', () => {
+  const readings = [];
+  const engine = createExperienceEngine({ cards, durationMs: 1000, onReading: (reading) => readings.push(reading) });
+  engine.handle({ type: 'follow', user: '@primera' });
+  engine.enqueue({ kind: 'gift', user: '@segunda', cards: 1, queueMove: 1 });
+  engine.enqueue({ kind: 'gift', user: '@tercera', cards: 1 });
+  assert.equal(readings.length, 1);
+
+  const immediateReadings = [];
+  const immediateEngine = createExperienceEngine({ cards, durationMs: 1000, onReading: (reading) => immediateReadings.push(reading) });
+  immediateEngine.handle({ type: 'follow', user: '@activa' });
+  immediateEngine.enqueue({ kind: 'gift', user: '@urgente', cards: 3, immediate: true, responseMode: 'deep' });
+  assert.equal(immediateReadings.length, 2);
+  assert.equal(immediateReadings[1].user, '@urgente');
+});

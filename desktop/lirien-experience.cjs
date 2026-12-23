@@ -51,6 +51,18 @@ function createExperienceEngine(options = {}) {
     return false;
   }
 
+  function questionFor(user, action, fallback) {
+    if (action?.questionMode === 'random') {
+      const variants = [
+        '¿Qué necesita observar esta persona en este momento?',
+        '¿Qué energía está pidiendo atención hoy?',
+        '¿Cuál es el siguiente paso que puede ordenar su camino?',
+      ];
+      return variants[Math.floor(Math.random() * variants.length)];
+    }
+    return questions.get(user) || fallback;
+  }
+
   function chooseCards(count) {
     if (!cards.length) return [];
     const result = [];
@@ -70,7 +82,9 @@ function createExperienceEngine(options = {}) {
       : selected.length === 2
         ? `${question} ${selected[0].name} muestra ${meanings}. En conjunto, ambas cartas piden observar la relación entre lo que ocurre y el siguiente paso. ${advice}`
         : `${question} ${selected[0].name}, ${selected[1].name} y ${selected[2].name} construyen una lectura profunda: ${meanings}. Integra el contexto, la tensión y la acción posible antes de decidir. ${advice}`;
-    return { title, cardNames: names, shortText: clean(text).slice(0, 420), fullText: clean(text) };
+    const fullText = clean(text);
+    const shortText = job.responseMode === 'brief' ? `${fullText.split(/(?<=[.!?])\s+/)[0]}.` : fullText.slice(0, 420);
+    return { title, cardNames: names, shortText, fullText };
   }
 
   function finish() {
@@ -87,14 +101,28 @@ function createExperienceEngine(options = {}) {
     const response = buildText(job, selected);
     const reading = { ...job, cards: selected, response, queueLength: queue.length, active: true };
     onReading(reading);
-    Promise.resolve(speak(response.fullText, { deep: Boolean(job.deep), enabled: job.tts !== false })).catch(() => {});
+    if (job.tts !== false) Promise.resolve(speak(job.responseMode === 'brief' ? response.shortText : response.fullText, { deep: Boolean(job.deep), enabled: true })).catch(() => {});
     if (timer) clearTimeout(timer);
     if (durationMs === 0) finish();
     else timer = setTimeout(finish, durationMs);
   }
 
   function enqueue(job) {
-    queue.push({ ...job, user: rememberUser(job.user) });
+    const normalizedJob = { ...job, user: rememberUser(job.user) };
+    if (normalizedJob.immediate && active) {
+      queue.unshift(normalizedJob);
+      if (timer) clearTimeout(timer);
+      timer = undefined;
+      active = false;
+      onReadingEnd({ queueLength: queue.length });
+    } else {
+      queue.push(normalizedJob);
+      const move = Math.max(0, Math.floor(Number(normalizedJob.queueMove) || 0));
+      if (move > 0 && queue.length > 1) {
+        const [queuedJob] = queue.splice(queue.length - 1, 1);
+        queue.splice(Math.max(0, queue.length - move), 0, queuedJob);
+      }
+    }
     processNext();
     return { queued: true, active, queueLength: queue.length + (active ? 1 : 0) };
   }
@@ -109,7 +137,7 @@ function createExperienceEngine(options = {}) {
     if (event?.type === 'follow') {
       const action = actionFor('follow', { name: 'NUEVO SEGUIDOR', cards: 1, animation: 'violet', responseMode: 'brief', cooldownSec: 30 });
       if (!action.enabled || onCooldown(`follow:${user}`, action.cooldownSec)) return { handled: true, kind: 'follow', suppressed: true };
-      return enqueue({ kind: 'follow', user, question: questions.get(user) || '¿Qué nueva energía trae este seguimiento para tu camino?', cards: action.cards, animation: action.animation, title: action.name || 'NUEVO SEGUIDOR', deep: action.responseMode === 'deep', tts: action.tts });
+      return enqueue({ kind: 'follow', user, question: questionFor(user, action, '¿Qué nueva energía trae este seguimiento para tu camino?'), cards: action.cards, animation: action.animation, title: action.name || 'NUEVO SEGUIDOR', deep: action.responseMode === 'deep', responseMode: action.responseMode, queueMove: action.queueMove, immediate: action.immediate, tts: action.tts });
     }
     if (event?.type === 'like') {
       tapCount += Math.max(0, Number(event.count || 0));
@@ -118,19 +146,24 @@ function createExperienceEngine(options = {}) {
       while (action.enabled && tapCount >= action.threshold) {
         tapCount -= action.threshold;
         const selectedUser = chooseEligibleUser(user);
-        if (!onCooldown('taps2000', action.cooldownSec)) generated.push(enqueue({ kind: 'taps2000', user: selectedUser, question: questions.get(selectedUser) || '¿Qué necesita ordenar hoy la persona seleccionada?', cards: action.cards, animation: action.animation, title: action.name || `${action.threshold.toLocaleString('es-CO')} TAP TAPS`, deep: action.responseMode === 'deep', tts: action.tts }));
+        if (!onCooldown('taps2000', action.cooldownSec)) generated.push(enqueue({ kind: 'taps2000', user: selectedUser, question: questionFor(selectedUser, action, '¿Qué necesita ordenar hoy la persona seleccionada?'), cards: action.cards, animation: action.animation, title: action.name || `${action.threshold.toLocaleString('es-CO')} TAP TAPS`, deep: action.responseMode === 'deep', responseMode: action.responseMode, queueMove: action.queueMove, immediate: action.immediate, tts: action.tts }));
       }
       return { handled: true, kind: 'like', tapCount, generated };
     }
     if (event?.type === 'member') {
       const action = actionFor('member', { name: 'QUIÉREME · FAN CLUB', cards: 2, animation: 'heart', responseMode: 'extended', cooldownSec: 30 });
       if (!action.enabled || onCooldown(`member:${user}`, action.cooldownSec)) return { handled: true, kind: 'member', suppressed: true };
-      return enqueue({ kind: 'member', user, question: questions.get(user) || '¿Qué movimiento merece una mirada más profunda?', cards: action.cards, animation: action.animation, title: action.name || 'QUIÉREME · FAN CLUB', deep: action.responseMode === 'deep', tts: action.tts });
+      return enqueue({ kind: 'member', user, question: questionFor(user, action, '¿Qué movimiento merece una mirada más profunda?'), cards: action.cards, animation: action.animation, title: action.name || 'QUIÉREME · FAN CLUB', deep: action.responseMode === 'deep', responseMode: action.responseMode, queueMove: action.queueMove, immediate: action.immediate, tts: action.tts });
     }
     if (event?.type === 'gift') {
       if (!rule || rule.enabled === false || !Number(rule.cards)) return { handled: true, kind: 'gift', configured: false, cards: 0 };
       if (onCooldown(`gift:${event.giftId || event.gift}:${user}`, rule.cooldownSec)) return { handled: true, kind: 'gift', configured: true, suppressed: true };
-      return enqueue({ kind: 'gift', user, gift: event.gift, giftId: event.giftId, question: questions.get(user) || `¿Qué revela ${event.gift || 'este regalo'} sobre tu momento actual?`, cards: Number(rule.cards), queueMove: Number(rule.queueMove || 0), animation: rule.animation || 'rose', title: rule.action || rule.name || 'LECTURA LIRIEN', deep: rule.responseMode === 'deep' || Number(rule.cards) >= 3, tts: rule.tts });
+      return enqueue({ kind: 'gift', user, gift: event.gift, giftId: event.giftId, question: questionFor(user, rule, `¿Qué revela ${event.gift || 'este regalo'} sobre tu momento actual?`), cards: Number(rule.cards), queueMove: Number(rule.queueMove || 0), animation: rule.animation || 'rose', title: rule.action || rule.name || 'LECTURA LIRIEN', deep: rule.responseMode === 'deep' || Number(rule.cards) >= 3, responseMode: rule.responseMode, immediate: rule.immediate, tts: rule.tts });
+    }
+    if (event?.type === 'share') {
+      const action = actionFor('share', { enabled: false, cards: 0, cooldownSec: 30 });
+      if (!action.enabled || !Number(action.cards) || onCooldown(`share:${user}`, action.cooldownSec)) return { handled: true, kind: 'share', suppressed: true };
+      return enqueue({ kind: 'share', user, question: questionFor(user, action, '¿Qué se abre cuando esta energía se comparte?'), cards: action.cards, animation: action.animation, title: action.name || 'NUEVO SHARE', deep: action.responseMode === 'deep', responseMode: action.responseMode, queueMove: action.queueMove, immediate: action.immediate, tts: action.tts });
     }
     return { handled: false, kind: event?.type };
   }

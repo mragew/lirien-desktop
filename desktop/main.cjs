@@ -43,8 +43,21 @@ const defaultGiftConfig = {
   corazonManos: { action: 'lectura completa', cards: 3, queueMove: 0, animation: 'burst', response: true },
 };
 let giftConfig = { ...defaultGiftConfig };
+function normalizeGiftRule(rule = {}) {
+  return {
+    action: String(rule.action || 'LECTURA LIRIEN'),
+    cards: Math.max(0, Math.min(3, Number(rule.cards) || 0)),
+    queueMove: Number(rule.queueMove) || 0,
+    animation: String(rule.animation || 'rose'),
+    response: rule.response !== false,
+    enabled: rule.enabled !== false,
+  };
+}
+function normalizeGiftConfig(config = {}) {
+  return Object.fromEntries(Object.entries(config).map(([giftId, rule]) => [String(giftId), normalizeGiftRule(rule)]));
+}
 function giftConfigFile() { return path.join(app.getPath('userData'), 'mara-gift-config.json'); }
-function loadGiftConfig() { try { giftConfig = { ...defaultGiftConfig, ...JSON.parse(fs.readFileSync(giftConfigFile(), 'utf8')) }; } catch {} }
+function loadGiftConfig() { try { giftConfig = normalizeGiftConfig({ ...defaultGiftConfig, ...JSON.parse(fs.readFileSync(giftConfigFile(), 'utf8')) }); } catch { giftConfig = normalizeGiftConfig(defaultGiftConfig); } }
 function saveGiftConfig() { try { fs.mkdirSync(path.dirname(giftConfigFile()), { recursive: true }); fs.writeFileSync(giftConfigFile(), JSON.stringify(giftConfig, null, 2)); } catch {} }
 const defaultOverlayLayout = {
   brand: { label: 'Logo y encabezado', visible: true, x: 5, y: 2, width: 90, height: 8, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
@@ -94,6 +107,23 @@ function mimeType(filePath) {
   return ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2' })[ext] || 'application/octet-stream';
 }
 function updateState(type, data = {}) {
+  if (type === 'viewers') {
+    liveState.viewerCount = Number(data.count || 0);
+    if (data.followerCount != null) liveState.followerCount = Number(data.followerCount || 0);
+    liveState.timestamp = Date.now();
+    return;
+  }
+  if (['connection', 'reconnect', 'disconnect', 'error'].includes(type)) {
+    liveState.timestamp = Date.now();
+    return;
+  }
+  if (type === 'streamEnd') {
+    liveState.connection = 'ended';
+    liveState.ticker = `LIVE FINALIZADO · ${liveUsername}`;
+    liveState.animation = 'ambient';
+    liveState.timestamp = Date.now();
+    return;
+  }
   const user = data.user || data.username || liveState.activeUser || '@usuario';
   const eventMap = {
     chat: { activeEvent: 'NUEVA CONSULTA', activeUser: user, ticker: `NUEVA CONSULTA · ${user} · ${data.comment || 'mensaje recibido'}`, cards: 0, activeGift: '', readingTitle: 'CONSEJO BREVE', animation: 'scan' },
@@ -108,11 +138,9 @@ function updateState(type, data = {}) {
     const match = data.giftId == null ? undefined : giftConfig[String(data.giftId)];
     if (match) Object.assign(liveState, { cards: match.cards || 0, animation: match.animation || 'rose', readingTitle: match.cards > 2 ? 'LECTURA COMPLETA' : match.cards > 1 ? 'DOS CARTAS' : match.cards ? 'UNA CARTA' : 'CONSEJO BREVE' });
   }
-  if (type === 'viewers') { liveState.viewerCount = Number(data.count || 0); if (data.followerCount != null) liveState.followerCount = Number(data.followerCount || 0); }
   if (type === 'chat' && data.comment) liveState.chat = [{ user, comment: data.comment }, ...liveState.chat].slice(0, 6);
   if (['follow', 'gift', 'member'].includes(type) && user !== '@usuario') liveState.queue = [user, ...liveState.queue.filter((item) => item !== user)].slice(0, 6);
-  if (type === 'streamEnd') { liveState.connection = 'ended'; liveState.ticker = `LIVE FINALIZADO · ${liveUsername}`; liveState.animation = 'ambient'; }
-  liveState.activity = [{ type, user, gift: data.gift || '', action: type === 'gift' ? (giftConfig[data.giftId] || giftConfig[data.gift] ? 'Regla configurada' : 'Evento recibido') : type === 'follow' ? 'Seguidor · sin cartas' : type === 'like' ? 'Taps · sin cartas' : type === 'member' ? 'Fan Club · sin cartas' : 'Evento recibido', cards: liveState.cards, state: type === 'gift' ? 'Procesando lectura' : 'Registrado', timestamp: Date.now() }, ...liveState.activity].slice(0, 12);
+  liveState.activity = [{ type, user, gift: data.gift || '', action: type === 'gift' ? (giftConfig[String(data.giftId)] ? 'Regla configurada' : 'Evento recibido · sin regla') : type === 'follow' ? 'Seguidor · lectura independiente' : type === 'like' ? 'Taps · acumulando' : type === 'member' ? 'Fan Club · lectura independiente' : 'Evento recibido', cards: liveState.cards, state: type === 'gift' ? 'Procesando lectura' : 'Registrado', timestamp: Date.now() }, ...liveState.activity].slice(0, 12);
   liveState.timestamp = Date.now();
 }
 function isWindowAlive(target = win) {
@@ -120,7 +148,7 @@ function isWindowAlive(target = win) {
 }
 function emitNormalized(event) {
   updateState(event.type, event);
-  const rule = event.type === 'gift' ? giftConfig[event.giftId] : undefined;
+  const rule = event.type === 'gift' && event.giftId != null ? giftConfig[String(event.giftId)] : undefined;
   const experienceResult = experienceEngine?.handle(event, rule);
   if (experienceResult?.kind === 'gift' && experienceResult.configured === false) {
     liveState.ticker = `REGALO RECIBIDO · ${event.gift || 'Regalo TikTok'} · sin regla configurada`;
@@ -317,7 +345,7 @@ else {
   ipcMain.handle('mara:cancel-tiktok-auth', () => tiktokAuth?.cancel?.() || { configured: false, connected: false });
   ipcMain.handle('mara:logout-tiktok', async () => { if (tiktokConnected) disconnectLive(); sessionState = 'idle'; return tiktokAuth.logout(); });
   ipcMain.handle('mara:get-gift-config', () => giftConfig);
-  ipcMain.handle('mara:set-gift-config', (_event, config) => { giftConfig = { ...defaultGiftConfig, ...(config || {}) }; saveGiftConfig(); return { ok: true }; });
+  ipcMain.handle('mara:set-gift-config', (_event, config) => { giftConfig = normalizeGiftConfig({ ...defaultGiftConfig, ...(config || {}) }); saveGiftConfig(); return { ok: true, config: giftConfig }; });
   ipcMain.handle('mara:get-overlay-layout', () => overlayLayout);
   ipcMain.handle('mara:set-overlay-layout', (_event, layout) => ({ ok: true, layout: saveOverlayLayout(layout) }));
   ipcMain.handle('mara:get-gifts', async (_event, username) => {

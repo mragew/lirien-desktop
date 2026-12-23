@@ -43,18 +43,15 @@ function useOverlayState(livePreview: boolean) {
     load();
     if (typeof EventSource !== "undefined") {
       source = new EventSource("/api/lirien/events");
-      source.onmessage = (event) => {
+      const applyEvent = (event: MessageEvent) => {
         try {
           const payload = JSON.parse(event.data);
-          if (payload?.data && active) setState((previous) => ({ ...previous, ...payload.data }));
+          const nextState = payload?.data?.state || payload?.data;
+          if (nextState && active) setState((previous) => ({ ...previous, ...nextState }));
         } catch { /* un evento inválido no debe romper el overlay */ }
       };
-      source.addEventListener("ready", (event) => {
-        try {
-          const payload = JSON.parse((event as MessageEvent).data);
-          if (payload?.data?.state && active) setState((previous) => ({ ...previous, ...payload.data.state }));
-        } catch { /* mantiene el estado actual */ }
-      });
+      source.onmessage = applyEvent;
+      ["ready", "reading", "readingEnd", "chat", "gift", "follow", "like", "share", "member", "viewers", "connection", "disconnect", "streamEnd"].forEach((eventName) => source?.addEventListener(eventName, applyEvent));
       source.onerror = load;
     }
     const timer = window.setInterval(load, 3000);
@@ -71,7 +68,7 @@ function useOverlayLayout(preview: boolean) {
     const refresh = async () => {
       try {
         const response = await fetch("/api/lirien/layout", { cache: "no-store" });
-        if (response.ok && active) setLayout(response ? await response.json() : readOverlayLayout());
+        if (response.ok && active) setLayout(await response.json());
       } catch { if (active) setLayout(readOverlayLayout()); }
     };
     refresh();

@@ -329,8 +329,10 @@ function createWindow() {
 }
 function openVerticalWindow() {
   if (verticalWindow && !verticalWindow.isDestroyed()) { verticalWindow.show(); verticalWindow.focus(); return true; }
-  verticalWindow = new BrowserWindow({ width: 360, height: 640, minWidth: 270, minHeight: 480, backgroundColor: '#080611', title: 'LIRIEN · Ventana vertical 9:16', webPreferences: { contextIsolation: true, nodeIntegration: false } });
+  verticalWindow = new BrowserWindow({ width: 360, height: 640, minWidth: 270, minHeight: 480, show: false, backgroundColor: '#080611', title: 'LIRIEN · Ventana vertical 9:16', webPreferences: { contextIsolation: true, nodeIntegration: false } });
   verticalWindow.setAspectRatio(9 / 16);
+  verticalWindow.once('ready-to-show', () => { if (verticalWindow && !verticalWindow.isDestroyed()) { verticalWindow.show(); verticalWindow.focus(); } });
+  verticalWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription) => emitUi('verticalWindowError', { message: `No se pudo cargar el overlay vertical (${errorCode}): ${errorDescription}` }));
   verticalWindow.on('closed', () => { verticalWindow = undefined; emitUi('verticalWindow', { open: false }); });
   verticalWindow.loadURL(`http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`);
   emitUi('verticalWindow', { open: true, width: 360, height: 640, resolution: '1080x1920', aspectRatio: '9:16' });

@@ -20,6 +20,14 @@ export type MaraOverlayState = {
   cardNames?: string[];
   readingTitle: string;
   readingText: string;
+  cardSegments?: Array<{ name: string; position?: string; meaning: string; advice: string }>;
+  readingSynthesis?: string;
+  readingAdvice?: string;
+  readingDisclaimer?: string;
+  gratitude?: string;
+  domain?: string;
+  spread?: string;
+  positions?: string[];
   readingActive?: boolean;
   readingQueue?: number;
   animation: string;

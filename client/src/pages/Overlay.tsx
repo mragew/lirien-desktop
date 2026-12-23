@@ -105,6 +105,22 @@ export default function Overlay({ preview = false, stateOverride, layout: layout
   const savedLayout = useOverlayLayout(preview);
   const layout = layoutOverride || savedLayout;
   const card = useMemo(() => cardForState(state), [state.activeGift, state.readingTitle, state.timestamp]);
+  const segments = state.cardSegments || [];
+  const [readingStep, setReadingStep] = useState(0);
+  useEffect(() => {
+    setReadingStep(0);
+    if (!state.readingActive || segments.length <= 1) return;
+    const timer = window.setInterval(() => setReadingStep((step) => Math.min(step + 1, segments.length)), 1100);
+    return () => window.clearInterval(timer);
+  }, [state.readingActive, state.timestamp, segments.length]);
+  const activeSegment = segments[Math.min(readingStep, Math.max(segments.length - 1, 0))];
+  const showingSummary = segments.length > 0 && (!state.readingActive || readingStep >= segments.length);
+  const responseHeading = activeSegment && !showingSummary
+    ? `CARTA ${Math.min(readingStep + 1, segments.length)} DE ${segments.length}`
+    : oracleIdentity.responseLabel;
+  const responseBody = activeSegment && !showingSummary
+    ? `${activeSegment.position ? `${activeSegment.position}: ` : ""}${activeSegment.meaning} ${activeSegment.advice}`
+    : state.readingSynthesis || state.readingAdvice || state.readingText;
   const select = (event: MouseEvent, key: OverlayLayoutKey) => { if (!onSelectElement) return; event.stopPropagation(); onSelectElement(key); };
   return (
     <main className={`mara-overlay-scene ${preview ? "mara-overlay-preview" : "mara-overlay-standalone"} animation-${state.animation}`}>
@@ -120,8 +136,8 @@ export default function Overlay({ preview = false, stateOverride, layout: layout
       </section>
       <section className="overlay-reading">
         <div className={`overlay-question ${selectedElement === "question" ? "editor-selected" : ""}`} data-editor-key="question" style={layoutStyle(layout.question)} onClick={(event) => select(event, "question")}><small>RESPONDIENDO A</small><strong>{state.activeUser}</strong><span>{state.activeEvent === "idle" ? "Vista previa del LIVE" : state.activeEvent}</span></div>
-        <div className={`overlay-card ${selectedElement === "card" ? "editor-selected" : ""}`} data-editor-key="card" style={layoutStyle(layout.card)} onClick={(event) => select(event, "card")}><img className="overlay-card-image" src={publicAsset(`assets/cards/${card.image}`)} alt={`Carta ${card.title}`} onError={(event) => { event.currentTarget.src = publicAsset("assets/cards/01-el-origen.jpg"); }} /><span>{state.cards ? `${state.cards} ${state.cards === 1 ? "CARTA" : "CARTAS"}` : "CARTA EN ESPERA"}</span><b>{state.cards ? card.title : "Se activa con un regalo"}</b></div>
-        <div className={`overlay-response ${selectedElement === "response" ? "editor-selected" : ""}`} data-editor-key="response" style={layoutStyle(layout.response)} onClick={(event) => select(event, "response")}><h2>{oracleIdentity.responseLabel}:</h2><p>{state.readingText}</p></div>
+        <div className={`overlay-card ${selectedElement === "card" ? "editor-selected" : ""}`} data-editor-key="card" style={layoutStyle(layout.card)} onClick={(event) => select(event, "card")}><img className="overlay-card-image" src={publicAsset(`assets/cards/${activeSegment?.name ? cardCatalog.find((item) => item.aliases.some((alias) => activeSegment.name.toUpperCase().includes(alias)))?.image || card.image : card.image}`)} alt={`Carta ${activeSegment?.name || card.title}`} onError={(event) => { event.currentTarget.src = publicAsset("assets/cards/01-el-origen.jpg"); }} /><span>{activeSegment ? (activeSegment.position || `CARTA ${Math.min(readingStep + 1, segments.length)}`) : state.cards ? `${state.cards} ${state.cards === 1 ? "CARTA" : "CARTAS"}` : "CARTA EN ESPERA"}</span><b>{activeSegment?.name || (state.cards ? card.title : "Se activa con un regalo")}</b></div>
+        <div className={`overlay-response ${selectedElement === "response" ? "editor-selected" : ""}`} data-editor-key="response" style={layoutStyle(layout.response)} onClick={(event) => select(event, "response")}><h2>{responseHeading}:</h2><p>{responseBody}</p>{showingSummary && state.gratitude && <small className="overlay-gratitude">{state.gratitude}</small>}</div>
       </section>
       <div className={`overlay-ticker ${selectedElement === "ticker" ? "editor-selected" : ""}`} data-editor-key="ticker" style={layoutStyle(layout.ticker)} onClick={(event) => select(event, "ticker")}><Sparkles size={14} /><span>{state.ticker}</span><i>EN VIVO</i></div>
       <div className={`overlay-fan-ticker ${selectedElement === "fanTicker" ? "editor-selected" : ""}`} data-editor-key="fanTicker" style={layoutStyle(layout.fanTicker)} onClick={(event) => select(event, "fanTicker")}><Heart size={14} fill="currentColor" /><span>{state.fanTicker}</span></div>

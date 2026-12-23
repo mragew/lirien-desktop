@@ -26,10 +26,13 @@ declare global {
   interface MaraTikTokAuthStatus { configured: boolean; connected: boolean; pending?: boolean; state?: "unconfigured" | "ready" | "awaitingAuthorization" | "authorized"; username?: string; openId?: string; scope?: string; expiresAt?: number; refreshExpiresAt?: number; callbackUrl?: string; }
   interface MaraLiveEvent { type: string; data?: Record<string, unknown>; username?: string; timestamp: number; }
   interface MaraActionRule { id: string; name: string; type: string; enabled: boolean; giftId?: string; giftName?: string; cards: number; responseMode: "brief" | "extended" | "deep"; questionMode: "base" | "random"; priority: "null" | "low" | "medium" | "high" | "immediate"; queueMove: number; cooldownSec: number; animation: string; tts: boolean; immediate: boolean; threshold: number; }
+  interface LirienRuntimeSettings { voice: "local" | "silent"; responseMode: "brief" | "extended"; responseDuration: number; animationIntensity: "soft" | "standard" | "high"; fanClubEnabled: boolean; autoResponse: boolean; eventCooldown: number; socialInviteRate?: number; ttsSpeed?: number; }
   interface Window {
     __MANUS_CONFIG__?: { projectId: string; oauthPortalUrl: string; apiUrl: string; apiBrowserKey: string };
     maraDesktop?: {
       getStatus?: () => Promise<MaraDesktopStatus>;
+      getSettings?: () => Promise<LirienRuntimeSettings>;
+      setSettings?: (settings: LirienRuntimeSettings) => Promise<{ ok: boolean; settings: LirienRuntimeSettings }>;
       startOverlay?: () => Promise<Partial<MaraDesktopStatus>>;
       restartOverlay?: () => Promise<Partial<MaraDesktopStatus>>;
       openVerticalWindow?: () => Promise<{ ok: boolean; verticalWindowOpen?: boolean; outputResolution?: string; outputAspectRatio?: string }>;

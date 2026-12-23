@@ -68,9 +68,8 @@ function createExperienceEngine(options = {}) {
   const onSocialResponse = typeof options.onSocialResponse === 'function' ? options.onSocialResponse : () => {};
   const createAdvancedReading = typeof options.createAdvancedReading === 'function' ? options.createAdvancedReading : undefined;
   const speak = typeof options.speak === 'function' ? options.speak : () => {};
-  const durationMs = Math.max(0, Number(options.durationMs ?? 1200));
-  const socialCooldownSec = Math.max(0, Number(options.socialCooldownSec ?? 18));
-  const socialInviteRate = Math.max(0, Math.min(1, Number(options.socialInviteRate ?? 0.25)));
+  const getSettings = typeof options.getSettings === 'function' ? options.getSettings : () => ({ durationMs: options.durationMs ?? 1200, socialCooldownSec: options.socialCooldownSec ?? 18, socialInviteRate: options.socialInviteRate ?? 0.25, autoResponse: true, fanClubEnabled: true });
+  function settings() { return getSettings() || {}; }
   const queue = [];
   const questions = new Map();
   const eligibleUsers = [];
@@ -143,7 +142,7 @@ function createExperienceEngine(options = {}) {
         : `${question} ${selected[0].name}, ${selected[1].name} y ${selected[2].name} construyen una lectura profunda: ${meanings}. Integra el contexto, la tensión y la acción posible antes de decidir. ${advice}`;
     const gratitude = job.giftId || job.gift ? 'Gracias por enviar este regalo y apoyar el proyecto de LIRIEN. Tu participación ayuda a que este espacio siga creciendo.' : '';
     const fullText = clean([text, gratitude].filter(Boolean).join(' '));
-    const shortText = job.responseMode === 'brief' ? `${fullText.split(/(?<=[.!?])\s+/)[0]}.` : fullText.slice(0, 420);
+    const shortText = (job.responseMode || settings().responseMode) === 'brief' ? `${fullText.split(/(?<=[.!?])\s+/)[0]}.` : fullText.slice(0, 420);
     return { title, cardNames: names, cardSegments, gratitude, shortText, fullText };
   }
 
@@ -168,10 +167,11 @@ function createExperienceEngine(options = {}) {
       : buildText(job, selected);
     const gratitude = job.giftId || job.gift ? 'Gracias por enviar este regalo y apoyar el proyecto de LIRIEN. Tu participación ayuda a que este espacio siga creciendo.' : '';
     const response = gratitude && !baseResponse.fullText.includes(gratitude) ? { ...baseResponse, gratitude, fullText: clean(`${baseResponse.fullText} ${gratitude}`) } : { ...baseResponse, gratitude: baseResponse.gratitude || '' };
-    const reading = { ...job, domain: advanced?.domain, spread: advanced?.spread, positions: advanced?.positions, focus: advanced?.focus, cautions: advanced?.cautions, cards: selected, response, queueLength: queue.length, active: true };
+    const reading = { ...job, animationIntensity: settings().animationIntensity || 'standard', domain: advanced?.domain, spread: advanced?.spread, positions: advanced?.positions, focus: advanced?.focus, cautions: advanced?.cautions, cards: selected, response, queueLength: queue.length, active: true };
     onReading(reading);
-    if (job.tts !== false) Promise.resolve(speak(job.responseMode === 'brief' ? response.shortText : response.fullText, { deep: Boolean(job.deep), enabled: true })).catch(() => {});
+    if (job.tts !== false) Promise.resolve(speak((job.responseMode || settings().responseMode) === 'brief' ? response.shortText : response.fullText, { deep: Boolean(job.deep), enabled: true })).catch(() => {});
     if (timer) clearTimeout(timer);
+    const durationMs = Math.max(0, Number(settings().durationMs ?? 1200));
     const readingDurationMs = durationMs === 0 ? 0 : durationMs * (selected.length >= 3 ? 3 : selected.length === 2 ? 2 : 1);
     if (readingDurationMs === 0) finish();
     else timer = setTimeout(finish, readingDurationMs);
@@ -209,6 +209,10 @@ function createExperienceEngine(options = {}) {
       const comment = clean(event.comment);
       const classification = classifyComment(comment);
       if (classification.usable && user !== '@usuario') questions.set(user, comment);
+      const currentSettings = settings();
+      const socialCooldownSec = Math.max(0, Number(currentSettings.socialCooldownSec ?? 18));
+      const socialInviteRate = Math.max(0, Math.min(1, Number(currentSettings.socialInviteRate ?? 0.25)));
+      if (currentSettings.autoResponse === false) return { handled: true, kind: 'chat', classification, social: null, suppressed: true };
       if (classification.usable && user !== '@usuario' && !onCooldown('question:global', socialCooldownSec)) {
         const baseResponse = baseQuestionResponseFor(user, comment);
         onSocialResponse(baseResponse);
@@ -239,6 +243,7 @@ function createExperienceEngine(options = {}) {
       return { handled: true, kind: 'like', tapCount, generated };
     }
     if (event?.type === 'member') {
+      if (settings().fanClubEnabled === false) return { handled: true, kind: 'member', suppressed: true, disabled: true };
       const action = actionFor('member', { name: 'QUIÉREME · FAN CLUB', cards: 2, animation: 'heart', responseMode: 'extended', cooldownSec: 30 });
       if (!action.enabled || onCooldown(`member:${user}`, action.cooldownSec)) return { handled: true, kind: 'member', suppressed: true };
       return enqueue({ kind: 'member', user, question: questionFor(user, action, '¿Qué movimiento merece una mirada más profunda?'), cards: action.cards, animation: action.animation, title: action.name || 'QUIÉREME · FAN CLUB', deep: action.responseMode === 'deep', responseMode: action.responseMode, priority: action.priority || 'medium', queueMove: action.queueMove, immediate: action.immediate, tts: action.tts });

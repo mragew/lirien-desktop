@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('maraDesktop', {
   getStatus: () => ipcRenderer.invoke('mara:status'),
+  getSettings: () => ipcRenderer.invoke('mara:get-settings'),
+  setSettings: (settings) => ipcRenderer.invoke('mara:set-settings', settings),
   startOverlay: () => ipcRenderer.invoke('mara:start-overlay'),
   restartOverlay: () => ipcRenderer.invoke('mara:restart-overlay'),
   openVerticalWindow: () => ipcRenderer.invoke('mara:open-vertical-window'),

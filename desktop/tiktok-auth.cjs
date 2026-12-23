@@ -121,12 +121,25 @@ function createTikTokAuth({ app, shell, safeStorage, emit }) {
   async function fetchProfile(accessToken) {
     const response = await fetch(USER_INFO_URL, { headers: { Authorization: `Bearer ${accessToken}` } });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok || payload.error?.code) throw new Error(payload.error?.message || `TikTok no devolvió el perfil (${response.status}).`);
+    if (!response.ok || (payload.error?.code && payload.error.code !== 'ok')) {
+      const code = payload.error?.code ? ` [${payload.error.code}]` : '';
+      const logId = payload.error?.log_id ? ` · log_id: ${payload.error.log_id}` : '';
+      throw new Error(`${payload.error?.message || `TikTok no devolvió el perfil (${response.status}).`}${code}${logId}`);
+    }
     return payload.data?.user || {};
   }
 
   async function persistTokenResponse(payload, previous = {}) {
-    const profile = await fetchProfile(payload.access_token);
+    let profile = {};
+    let profileWarning = '';
+    try {
+      profile = await fetchProfile(payload.access_token);
+    } catch (error) {
+      // Login Kit authorization and profile retrieval are independent capabilities.
+      // Keep the valid OAuth session even when TikTok has not exposed profile data
+      // in the current sandbox/review state.
+      profileWarning = error?.message || 'El perfil de TikTok todavía no está disponible.';
+    }
     const now = Date.now();
     save({
       accessToken: payload.access_token,
@@ -138,8 +151,10 @@ function createTikTokAuth({ app, shell, safeStorage, emit }) {
       expiresAt: now + Number(payload.expires_in || 7200) * 1000,
       refreshExpiresAt: now + Number(payload.refresh_expires_in || 15552000) * 1000,
     });
-    emit?.('tiktokAuth', status());
-    return status();
+    const authStatus = { ...status(), profileAvailable: Boolean(profile.display_name || profile.avatar_url), profileWarning };
+    emit?.('tiktokAuth', authStatus);
+    if (profileWarning) emit?.('tiktokAuthProfileWarning', { message: profileWarning });
+    return authStatus;
   }
 
   async function refresh() {

@@ -295,6 +295,7 @@ function startOverlayServer() {
     if (requestUrl.pathname === '/api/mara/test-event' || requestUrl.pathname === '/api/lirien/test-event') { const kind = requestUrl.searchParams.get('kind') || 'chat'; const result = simulateEvent(kind); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(result)); return; }
     let relativePath = decodeURIComponent(requestUrl.pathname);
     if (relativePath === '/' || relativePath === '/mara-overlay' || relativePath === '/mara-overlay/' || relativePath === '/mara-overlay/index.html' || relativePath === '/lirien-overlay' || relativePath === '/lirien-overlay/' || relativePath === '/lirien-overlay/index.html' || relativePath === '/lirien-overlay/mobile.html') relativePath = '/index.html';
+    else if (relativePath.startsWith('/lirien-overlay/') || relativePath.startsWith('/mara-overlay/')) relativePath = relativePath.replace(/^\/(?:lirien-overlay|mara-overlay)/, '');
     serveFile(relativePath, response);
     });
   overlayServer.on('listening', () => {

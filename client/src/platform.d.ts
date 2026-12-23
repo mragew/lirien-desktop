@@ -25,7 +25,7 @@ declare global {
   }
   interface MaraTikTokAuthStatus { configured: boolean; connected: boolean; pending?: boolean; state?: "unconfigured" | "ready" | "awaitingAuthorization" | "authorized"; username?: string; openId?: string; scope?: string; expiresAt?: number; refreshExpiresAt?: number; callbackUrl?: string; }
   interface MaraLiveEvent { type: string; data?: Record<string, unknown>; username?: string; timestamp: number; }
-  interface MaraActionRule { id: string; name: string; type: string; enabled: boolean; giftId?: string; giftName?: string; cards: number; responseMode: "brief" | "extended" | "deep"; questionMode: "base" | "random"; queueMove: number; cooldownSec: number; animation: string; tts: boolean; immediate: boolean; threshold: number; }
+  interface MaraActionRule { id: string; name: string; type: string; enabled: boolean; giftId?: string; giftName?: string; cards: number; responseMode: "brief" | "extended" | "deep"; questionMode: "base" | "random"; priority: "null" | "low" | "medium" | "high" | "immediate"; queueMove: number; cooldownSec: number; animation: string; tts: boolean; immediate: boolean; threshold: number; }
   interface Window {
     __MANUS_CONFIG__?: { projectId: string; oauthPortalUrl: string; apiUrl: string; apiBrowserKey: string };
     maraDesktop?: {

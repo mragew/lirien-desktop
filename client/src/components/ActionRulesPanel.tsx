@@ -10,7 +10,7 @@ type Props = {
   liveConnected: boolean;
 };
 
-const defaults: ActionRule = { id: "", name: "Nueva acción", type: "gift", enabled: true, cards: 1, responseMode: "brief", questionMode: "base", queueMove: 0, cooldownSec: 4, animation: "violet", tts: true, immediate: false, threshold: 1 };
+const defaults: ActionRule = { id: "", name: "Nueva acción", type: "gift", enabled: true, cards: 1, responseMode: "brief", questionMode: "base", priority: "medium", queueMove: 0, cooldownSec: 4, animation: "violet", tts: true, immediate: false, threshold: 1 };
 const typeLabels: Record<string, string> = { follow: "Follow", community: "Unión a la Comunidad", member: "Fan Club", likeThreshold: "Likes acumulados", gift: "Regalo", chat: "Chat", share: "Share", viewer: "Viewer entra" };
 const responseLabels: Record<string, string> = { brief: "Respuesta rápida", extended: "Respuesta extendida", deep: "Lectura profunda" };
 

@@ -1,9 +1,19 @@
 'use strict';
 
+const { PRIORITY_RANK } = require('./action-rules.cjs');
 const BASE_QUESTION = '¿Qué necesita observar esta persona en este momento?';
 
 function clean(value) {
   return String(value || '').replace(/\s+/g, ' ').trim();
+}
+
+function defaultGiftPriority(giftName, rule = {}) {
+  if (rule.immediate) return 'immediate';
+  const name = clean(giftName).toLocaleLowerCase('es');
+  if (name.includes('corazón') || name.includes('corazon')) return 'immediate';
+  if (name.includes('rosquilla')) return 'high';
+  if (name.includes('rosita') || name.includes('quiéreme') || name.includes('quiereme')) return 'medium';
+  return Number(rule.cards) >= 3 ? 'immediate' : Number(rule.cards) >= 1 ? 'medium' : 'null';
 }
 
 function createExperienceEngine(options = {}) {
@@ -108,7 +118,8 @@ function createExperienceEngine(options = {}) {
   }
 
   function enqueue(job) {
-    const normalizedJob = { ...job, user: rememberUser(job.user) };
+    const normalizedPriority = job.priority === 'immediate' || job.immediate ? 'immediate' : (Object.prototype.hasOwnProperty.call(PRIORITY_RANK, job.priority) ? job.priority : 'low');
+    const normalizedJob = { ...job, user: rememberUser(job.user), priority: normalizedPriority };
     if (normalizedJob.immediate && active) {
       queue.unshift(normalizedJob);
       if (timer) clearTimeout(timer);
@@ -121,6 +132,11 @@ function createExperienceEngine(options = {}) {
       if (move > 0 && queue.length > 1) {
         const [queuedJob] = queue.splice(queue.length - 1, 1);
         queue.splice(Math.max(0, queue.length - move), 0, queuedJob);
+      }
+      const priorityIndex = queue.findIndex((queuedJob) => (PRIORITY_RANK[queuedJob.priority] || 0) < PRIORITY_RANK[normalizedPriority]);
+      if (priorityIndex >= 0) {
+        const [prioritizedJob] = queue.splice(queue.length - 1, 1);
+        queue.splice(priorityIndex, 0, prioritizedJob);
       }
     }
     processNext();
@@ -137,7 +153,7 @@ function createExperienceEngine(options = {}) {
     if (event?.type === 'follow') {
       const action = actionFor('follow', { name: 'NUEVO SEGUIDOR', cards: 1, animation: 'violet', responseMode: 'brief', cooldownSec: 30 });
       if (!action.enabled || onCooldown(`follow:${user}`, action.cooldownSec)) return { handled: true, kind: 'follow', suppressed: true };
-      return enqueue({ kind: 'follow', user, question: questionFor(user, action, '¿Qué nueva energía trae este seguimiento para tu camino?'), cards: action.cards, animation: action.animation, title: action.name || 'NUEVO SEGUIDOR', deep: action.responseMode === 'deep', responseMode: action.responseMode, queueMove: action.queueMove, immediate: action.immediate, tts: action.tts });
+      return enqueue({ kind: 'follow', user, question: questionFor(user, action, '¿Qué nueva energía trae este seguimiento para tu camino?'), cards: action.cards, animation: action.animation, title: action.name || 'NUEVO SEGUIDOR', deep: action.responseMode === 'deep', responseMode: action.responseMode, priority: action.priority || 'low', queueMove: action.queueMove, immediate: action.immediate, tts: action.tts });
     }
     if (event?.type === 'like') {
       tapCount += Math.max(0, Number(event.count || 0));
@@ -146,24 +162,24 @@ function createExperienceEngine(options = {}) {
       while (action.enabled && tapCount >= action.threshold) {
         tapCount -= action.threshold;
         const selectedUser = chooseEligibleUser(user);
-        if (!onCooldown('taps2000', action.cooldownSec)) generated.push(enqueue({ kind: 'taps2000', user: selectedUser, question: questionFor(selectedUser, action, '¿Qué necesita ordenar hoy la persona seleccionada?'), cards: action.cards, animation: action.animation, title: action.name || `${action.threshold.toLocaleString('es-CO')} TAP TAPS`, deep: action.responseMode === 'deep', responseMode: action.responseMode, queueMove: action.queueMove, immediate: action.immediate, tts: action.tts }));
+        if (!onCooldown('taps2000', action.cooldownSec)) generated.push(enqueue({ kind: 'taps2000', user: selectedUser, question: questionFor(selectedUser, action, '¿Qué necesita ordenar hoy la persona seleccionada?'), cards: action.cards, animation: action.animation, title: action.name || `${action.threshold.toLocaleString('es-CO')} TAP TAPS`, deep: action.responseMode === 'deep', responseMode: action.responseMode, priority: action.priority || 'low', queueMove: action.queueMove, immediate: action.immediate, tts: action.tts }));
       }
       return { handled: true, kind: 'like', tapCount, generated };
     }
     if (event?.type === 'member') {
       const action = actionFor('member', { name: 'QUIÉREME · FAN CLUB', cards: 2, animation: 'heart', responseMode: 'extended', cooldownSec: 30 });
       if (!action.enabled || onCooldown(`member:${user}`, action.cooldownSec)) return { handled: true, kind: 'member', suppressed: true };
-      return enqueue({ kind: 'member', user, question: questionFor(user, action, '¿Qué movimiento merece una mirada más profunda?'), cards: action.cards, animation: action.animation, title: action.name || 'QUIÉREME · FAN CLUB', deep: action.responseMode === 'deep', responseMode: action.responseMode, queueMove: action.queueMove, immediate: action.immediate, tts: action.tts });
+      return enqueue({ kind: 'member', user, question: questionFor(user, action, '¿Qué movimiento merece una mirada más profunda?'), cards: action.cards, animation: action.animation, title: action.name || 'QUIÉREME · FAN CLUB', deep: action.responseMode === 'deep', responseMode: action.responseMode, priority: action.priority || 'medium', queueMove: action.queueMove, immediate: action.immediate, tts: action.tts });
     }
     if (event?.type === 'gift') {
       if (!rule || rule.enabled === false || !Number(rule.cards)) return { handled: true, kind: 'gift', configured: false, cards: 0 };
       if (onCooldown(`gift:${event.giftId || event.gift}:${user}`, rule.cooldownSec)) return { handled: true, kind: 'gift', configured: true, suppressed: true };
-      return enqueue({ kind: 'gift', user, gift: event.gift, giftId: event.giftId, question: questionFor(user, rule, `¿Qué revela ${event.gift || 'este regalo'} sobre tu momento actual?`), cards: Number(rule.cards), queueMove: Number(rule.queueMove || 0), animation: rule.animation || 'rose', title: rule.action || rule.name || 'LECTURA LIRIEN', deep: rule.responseMode === 'deep' || Number(rule.cards) >= 3, responseMode: rule.responseMode, immediate: rule.immediate, tts: rule.tts });
+      return enqueue({ kind: 'gift', user, gift: event.gift, giftId: event.giftId, question: questionFor(user, rule, `¿Qué revela ${event.gift || 'este regalo'} sobre tu momento actual?`), cards: Number(rule.cards), queueMove: Number(rule.queueMove || 0), animation: rule.animation || 'rose', title: rule.action || rule.name || 'LECTURA LIRIEN', deep: rule.responseMode === 'deep' || Number(rule.cards) >= 3, responseMode: rule.responseMode, priority: rule.priority || defaultGiftPriority(event.gift || rule.giftName, rule), immediate: rule.immediate, tts: rule.tts });
     }
     if (event?.type === 'share') {
       const action = actionFor('share', { enabled: false, cards: 0, cooldownSec: 30 });
       if (!action.enabled || !Number(action.cards) || onCooldown(`share:${user}`, action.cooldownSec)) return { handled: true, kind: 'share', suppressed: true };
-      return enqueue({ kind: 'share', user, question: questionFor(user, action, '¿Qué se abre cuando esta energía se comparte?'), cards: action.cards, animation: action.animation, title: action.name || 'NUEVO SHARE', deep: action.responseMode === 'deep', responseMode: action.responseMode, queueMove: action.queueMove, immediate: action.immediate, tts: action.tts });
+      return enqueue({ kind: 'share', user, question: questionFor(user, action, '¿Qué se abre cuando esta energía se comparte?'), cards: action.cards, animation: action.animation, title: action.name || 'NUEVO SHARE', deep: action.responseMode === 'deep', responseMode: action.responseMode, priority: action.priority || 'low', queueMove: action.queueMove, immediate: action.immediate, tts: action.tts });
     }
     return { handled: false, kind: event?.type };
   }

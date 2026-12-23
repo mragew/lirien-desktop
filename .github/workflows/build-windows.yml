@@ -28,10 +28,15 @@ jobs:
       - name: Build web app
         run: pnpm build:static
       - name: Package Windows installer
-        run: pnpm exec electron-builder --win nsis --config electron-builder.yml --publish never
-      - name: Upload installer artifact
+        run: pnpm exec electron-builder --win nsis --x64 --config electron-builder.yml --publish never
+      - name: Create downloadable ZIP
+        shell: pwsh
+        run: Compress-Archive -Path release/LIRIEN-Setup-1.0.4.exe -DestinationPath release/lirien-desktop-windows.zip -Force
+      - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
         with:
           name: lirien-desktop-windows
-          path: release/*.exe
+          path: |
+            release/LIRIEN-Setup-1.0.4.exe
+            release/lirien-desktop-windows.zip
           if-no-files-found: error

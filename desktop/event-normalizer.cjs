@@ -1,6 +1,7 @@
 'use strict';
 
 const EVENT_TYPES = new Set(['chat', 'gift', 'follow', 'like', 'share', 'member', 'viewers', 'streamEnd', 'connection', 'reconnect', 'disconnect', 'error']);
+const USER_EVENT_TYPES = new Set(['chat', 'gift', 'follow', 'like', 'share', 'member']);
 
 function normalizeUser(data = {}) {
   const raw = data?.user?.uniqueId
@@ -27,24 +28,33 @@ function normalizeGift(data = {}) {
   };
 }
 
+function firstValue(...values) {
+  return values.find((value) => value !== undefined && value !== null && value !== '');
+}
+
 function normalizeEvent(type, data = {}, options = {}) {
   const normalizedType = String(type || '').trim();
   if (!EVENT_TYPES.has(normalizedType)) throw new Error(`Tipo de evento no soportado: ${normalizedType || 'vacío'}`);
   const timestamp = Number(options.timestamp || data.timestamp || Date.now());
-  const user = normalizeUser(data);
+  const user = USER_EVENT_TYPES.has(normalizedType) ? normalizeUser(data) : undefined;
+  const sourceEventId = firstValue(data.eventId, data.event_id, data.msgId, data.messageId, options.eventId);
   const event = {
     source: options.source || 'tiktok',
     type: normalizedType,
-    eventId: String(options.eventId || `${normalizedType}:${user}:${timestamp}`),
+    eventId: String(sourceEventId || `${normalizedType}:${user || 'system'}:${timestamp}`),
     timestamp,
-    user,
   };
+  if (user) event.user = user;
 
   if (normalizedType === 'chat') event.comment = String(data.comment || data.message || '');
   if (normalizedType === 'gift') Object.assign(event, normalizeGift(data));
-  if (normalizedType === 'like' || normalizedType === 'viewers') event.count = Math.max(0, Number(data.count || data.likeCount || data.totalLikeCount || data.viewerCount || 0));
+  if (normalizedType === 'like') event.count = Math.max(0, Number(firstValue(data.count, data.likeCount, data.totalLikeCount) || 0));
+  if (normalizedType === 'viewers') {
+    event.count = Math.max(0, Number(firstValue(data.count, data.viewerCount, data.viewers) || 0));
+    if (data.followerCount != null) event.followerCount = Math.max(0, Number(data.followerCount) || 0);
+  }
   if (['connection', 'reconnect', 'disconnect'].includes(normalizedType)) {
-    event.connected = Boolean(data.connected);
+    event.connected = data.connected == null ? normalizedType !== 'disconnect' : Boolean(data.connected);
     if (data.roomId != null) event.roomId = String(data.roomId);
     if (data.reason) event.reason = String(data.reason);
   }

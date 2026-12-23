@@ -45,7 +45,15 @@ test('normaliza eventos simulados con fuente explícita', () => {
 
 test('normaliza likes y viewers a count numérico', () => {
   assert.equal(normalizeEvent('like', { user: { uniqueId: 'ana' }, likeCount: '9' }, { timestamp: 10 }).count, 9);
-  assert.equal(normalizeEvent('viewers', { viewerCount: 42 }, { timestamp: 11 }).count, 42);
+  const viewers = normalizeEvent('viewers', { viewerCount: 42, followerCount: 17 }, { timestamp: 11 });
+  assert.equal(viewers.count, 42);
+  assert.equal(viewers.followerCount, 17);
+  assert.equal('user' in viewers, false);
+});
+
+test('conserva IDs del proveedor para poder deduplicar eventos', () => {
+  const event = normalizeEvent('like', { user: { uniqueId: 'ana' }, count: 3, msgId: 'like-123' }, { timestamp: 10 });
+  assert.equal(event.eventId, 'like-123');
 });
 
 test('normaliza regalos mínimos sin romper el flujo', () => {
@@ -64,6 +72,12 @@ test('normaliza estados de conexión sin lanzar evento no soportado', () => {
   assert.equal(event.connected, false);
   assert.equal(event.reason, 'user');
   assert.equal(event.source, 'system');
+});
+
+test('normaliza desconexión sin inventar un usuario', () => {
+  const event = normalizeEvent('disconnect', { reason: 'user' });
+  assert.equal(event.connected, false);
+  assert.equal('user' in event, false);
 });
 
 test('normaliza errores del conector como eventos seguros', () => {

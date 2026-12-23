@@ -25,6 +25,7 @@ declare global {
   }
   interface MaraTikTokAuthStatus { configured: boolean; connected: boolean; pending?: boolean; state?: "unconfigured" | "ready" | "awaitingAuthorization" | "authorized"; username?: string; openId?: string; scope?: string; expiresAt?: number; refreshExpiresAt?: number; callbackUrl?: string; }
   interface MaraLiveEvent { type: string; data?: Record<string, unknown>; username?: string; timestamp: number; }
+  interface MaraActionRule { id: string; name: string; type: string; enabled: boolean; giftId?: string; giftName?: string; cards: number; responseMode: "brief" | "extended" | "deep"; questionMode: "base" | "random"; queueMove: number; cooldownSec: number; animation: string; tts: boolean; immediate: boolean; threshold: number; }
   interface Window {
     __MANUS_CONFIG__?: { projectId: string; oauthPortalUrl: string; apiUrl: string; apiBrowserKey: string };
     maraDesktop?: {
@@ -45,6 +46,8 @@ declare global {
       getGifts?: (username: string) => Promise<{ ok: boolean; gifts?: Array<{ id: string; name: string; icon?: string; diamondCount?: number }>; error?: string }>;
       getGiftConfig?: () => Promise<Record<string, { action: string; cards: number; queueMove: number; animation: string; response: boolean }>>;
       setGiftConfig?: (config: Record<string, { action: string; cards: number; queueMove: number; animation: string; response: boolean }>) => Promise<{ ok: boolean }>;
+      getActionRules?: () => Promise<Record<string, MaraActionRule>>;
+      setActionRules?: (rules: Record<string, MaraActionRule>) => Promise<{ ok: boolean; rules?: Record<string, MaraActionRule> }>;
       getOverlayLayout?: () => Promise<unknown>;
       setOverlayLayout?: (layout: unknown) => Promise<{ ok: boolean; layout?: unknown }>;
       testEvent?: (kind: string) => Promise<{ ok: boolean; kind: string; timestamp: number }>;

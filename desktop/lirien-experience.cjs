@@ -8,6 +8,7 @@ function clean(value) {
 
 function createExperienceEngine(options = {}) {
   const cards = Array.isArray(options.cards) ? options.cards : [];
+  const actions = options.actions || {};
   const onReading = typeof options.onReading === 'function' ? options.onReading : () => {};
   const onReadingEnd = typeof options.onReadingEnd === 'function' ? options.onReadingEnd : () => {};
   const speak = typeof options.speak === 'function' ? options.speak : () => {};
@@ -15,6 +16,8 @@ function createExperienceEngine(options = {}) {
   const queue = [];
   const questions = new Map();
   const eligibleUsers = [];
+  const cooldowns = new Map();
+  let selectionBag = [];
   let active = false;
   let cursor = 0;
   let tapCount = 0;
@@ -22,9 +25,30 @@ function createExperienceEngine(options = {}) {
 
   function rememberUser(user) {
     const value = clean(user) || '@usuario';
-    if (!eligibleUsers.includes(value)) eligibleUsers.unshift(value);
+    if (!eligibleUsers.includes(value) && value !== '@usuario') eligibleUsers.unshift(value);
     while (eligibleUsers.length > 30) eligibleUsers.pop();
     return value;
+  }
+
+  function actionFor(id, fallback) {
+    return { ...(actions[id] || fallback), enabled: actions[id]?.enabled !== false };
+  }
+
+  function chooseEligibleUser(fallbackUser) {
+    const pool = eligibleUsers.filter((user) => user && user !== '@usuario');
+    if (!pool.length) return clean(fallbackUser) || '@usuario.demo';
+    selectionBag = selectionBag.filter((user) => pool.includes(user));
+    if (!selectionBag.length) selectionBag = [...pool];
+    const index = Math.floor(Math.random() * selectionBag.length);
+    return selectionBag.splice(index, 1)[0] || pool[0];
+  }
+
+  function onCooldown(key, seconds) {
+    const now = Date.now();
+    const until = cooldowns.get(key) || 0;
+    if (until > now) return true;
+    cooldowns.set(key, now + Math.max(0, Number(seconds) || 0) * 1000);
+    return false;
   }
 
   function chooseCards(count) {
@@ -63,7 +87,7 @@ function createExperienceEngine(options = {}) {
     const response = buildText(job, selected);
     const reading = { ...job, cards: selected, response, queueLength: queue.length, active: true };
     onReading(reading);
-    Promise.resolve(speak(response.fullText, { deep: Boolean(job.deep) })).catch(() => {});
+    Promise.resolve(speak(response.fullText, { deep: Boolean(job.deep), enabled: job.tts !== false })).catch(() => {});
     if (timer) clearTimeout(timer);
     if (durationMs === 0) finish();
     else timer = setTimeout(finish, durationMs);
@@ -79,24 +103,34 @@ function createExperienceEngine(options = {}) {
     const user = rememberUser(event?.user);
     if (event?.type === 'chat') {
       const comment = clean(event.comment);
-      if (comment) questions.set(user, comment);
+      if (comment && user !== '@usuario') questions.set(user, comment);
       return { handled: true, kind: 'chat' };
     }
-    if (event?.type === 'follow') return enqueue({ kind: 'follow', user, question: questions.get(user) || '¿Qué nueva energía trae este seguimiento para tu camino?', cards: 1, animation: 'violet', title: 'NUEVO SEGUIDOR' });
+    if (event?.type === 'follow') {
+      const action = actionFor('follow', { name: 'NUEVO SEGUIDOR', cards: 1, animation: 'violet', responseMode: 'brief', cooldownSec: 30 });
+      if (!action.enabled || onCooldown(`follow:${user}`, action.cooldownSec)) return { handled: true, kind: 'follow', suppressed: true };
+      return enqueue({ kind: 'follow', user, question: questions.get(user) || '¿Qué nueva energía trae este seguimiento para tu camino?', cards: action.cards, animation: action.animation, title: action.name || 'NUEVO SEGUIDOR', deep: action.responseMode === 'deep', tts: action.tts });
+    }
     if (event?.type === 'like') {
       tapCount += Math.max(0, Number(event.count || 0));
+      const action = actionFor('taps2000', { name: '2.000 TAP TAPS', cards: 1, animation: 'scan', responseMode: 'brief', cooldownSec: 4, threshold: 2000 });
       const generated = [];
-      while (tapCount >= 2000) {
-        tapCount -= 2000;
-        const selectedUser = eligibleUsers[Math.floor(Math.random() * eligibleUsers.length)] || user;
-        generated.push(enqueue({ kind: 'taps2000', user: selectedUser, question: questions.get(selectedUser) || '¿Qué necesita ordenar hoy la persona seleccionada?', cards: 1, animation: 'scan', title: '2.000 TAP TAPS' }));
+      while (action.enabled && tapCount >= action.threshold) {
+        tapCount -= action.threshold;
+        const selectedUser = chooseEligibleUser(user);
+        if (!onCooldown('taps2000', action.cooldownSec)) generated.push(enqueue({ kind: 'taps2000', user: selectedUser, question: questions.get(selectedUser) || '¿Qué necesita ordenar hoy la persona seleccionada?', cards: action.cards, animation: action.animation, title: action.name || `${action.threshold.toLocaleString('es-CO')} TAP TAPS`, deep: action.responseMode === 'deep', tts: action.tts }));
       }
       return { handled: true, kind: 'like', tapCount, generated };
     }
-    if (event?.type === 'member') return enqueue({ kind: 'member', user, question: questions.get(user) || '¿Qué movimiento merece una mirada más profunda?', cards: 2, animation: 'heart', title: 'QUIÉREME · FAN CLUB' });
+    if (event?.type === 'member') {
+      const action = actionFor('member', { name: 'QUIÉREME · FAN CLUB', cards: 2, animation: 'heart', responseMode: 'extended', cooldownSec: 30 });
+      if (!action.enabled || onCooldown(`member:${user}`, action.cooldownSec)) return { handled: true, kind: 'member', suppressed: true };
+      return enqueue({ kind: 'member', user, question: questions.get(user) || '¿Qué movimiento merece una mirada más profunda?', cards: action.cards, animation: action.animation, title: action.name || 'QUIÉREME · FAN CLUB', deep: action.responseMode === 'deep', tts: action.tts });
+    }
     if (event?.type === 'gift') {
       if (!rule || rule.enabled === false || !Number(rule.cards)) return { handled: true, kind: 'gift', configured: false, cards: 0 };
-      return enqueue({ kind: 'gift', user, gift: event.gift, giftId: event.giftId, question: questions.get(user) || `¿Qué revela ${event.gift || 'este regalo'} sobre tu momento actual?`, cards: Number(rule.cards), queueMove: Number(rule.queueMove || 0), animation: rule.animation || 'rose', title: rule.action || 'LECTURA LIRIEN', deep: Number(rule.cards) >= 3 });
+      if (onCooldown(`gift:${event.giftId || event.gift}:${user}`, rule.cooldownSec)) return { handled: true, kind: 'gift', configured: true, suppressed: true };
+      return enqueue({ kind: 'gift', user, gift: event.gift, giftId: event.giftId, question: questions.get(user) || `¿Qué revela ${event.gift || 'este regalo'} sobre tu momento actual?`, cards: Number(rule.cards), queueMove: Number(rule.queueMove || 0), animation: rule.animation || 'rose', title: rule.action || rule.name || 'LECTURA LIRIEN', deep: rule.responseMode === 'deep' || Number(rule.cards) >= 3, tts: rule.tts });
     }
     return { handled: false, kind: event?.type };
   }
@@ -105,12 +139,14 @@ function createExperienceEngine(options = {}) {
     queue.splice(0, queue.length);
     questions.clear();
     eligibleUsers.splice(0, eligibleUsers.length);
+    selectionBag = [];
+    cooldowns.clear();
     tapCount = 0;
     active = false;
     if (timer) clearTimeout(timer);
   }
 
-  return { handle, enqueue, reset, getState: () => ({ active, queueLength: queue.length, tapCount, eligibleUsers: [...eligibleUsers] }) };
+  return { handle, enqueue, reset, getState: () => ({ active, queueLength: queue.length, tapCount, eligibleUsers: [...eligibleUsers], selectionBag: [...selectionBag] }) };
 }
 
 module.exports = { BASE_QUESTION, createExperienceEngine };

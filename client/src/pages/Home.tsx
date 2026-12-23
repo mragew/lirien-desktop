@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Activity, Check, Clipboard, ExternalLink, Eye, Info, Link2, LoaderCircle, Play, Radio, RefreshCw, Settings, ShieldCheck, Sparkles, Users, Wifi, WifiOff, Zap } from "lucide-react";
 import Overlay from "./Overlay";
+import ActionRulesPanel from "../components/ActionRulesPanel";
 import { connectionLabel, initialMaraOverlayState, type MaraConnectionState, type MaraOverlayState } from "../mara-state";
 import { oracleIdentity } from "../oracle/OracleIdentity";
 import { publicAsset } from "../asset-url";
@@ -171,10 +172,7 @@ export default function Home() {
         <p className="admin-copy">El preset está cargado antes del LIVE y controla la experiencia pública. La administración permanece en este Control Room.</p>
         <div className="preset-chip"><Sparkles size={14} /><span>Violeta holográfico<small>1080 × 1920 · {status.preset || "lirien-vertical-1080x1920"}</small></span>{status.presetState === "ready" ? <Check size={15} /> : <LoaderCircle size={15} className="spin" />}</div>
         <div className="admin-divider" />
-        <div className="admin-panel-heading compact"><div><span className="eyebrow">REGALOS TIKTOK</span><h2>Acciones configurables</h2></div><Sparkles size={16} /></div>
-        <p className="admin-copy">Seguidor y taps no son regalos ni generan cartas. Solo los regalos configurados —como Rosita y los demás— activan consultas y lecturas.</p>
-        <button className="admin-secondary" onClick={loadGifts}><RefreshCw size={14} /> {giftCatalog.length ? `${giftCatalog.length} REGALOS CARGADOS` : "CARGAR REGALOS DE TIKTOK"}</button>
-        <div className="gift-config-list">{Object.entries(giftLabels).map(([key, label]) => <div className="gift-config-row" key={key}><label>{label}<small>{giftRules[key]?.cards || 0} cartas · +{giftRules[key]?.queueMove || 0} fila · {giftRules[key]?.animation}</small></label><select value={giftSelections[key] || ""} onChange={(event) => updateGiftSelection(key, event.target.value)}><option value="">Seleccionar regalo real…</option>{visibleGifts.map((gift) => <option value={gift.id} key={gift.id}>{giftNameInSpanish(gift.name)}{gift.diamondCount ? ` · ${gift.diamondCount} monedas` : ""}</option>)}</select></div>)}</div>
+        <ActionRulesPanel gifts={giftCatalog} onLoadGifts={loadGifts} liveConnected={Boolean(status.tiktokConnected)} />
         <div className="admin-divider" />
         <div className="admin-panel-heading compact"><div><span className="eyebrow">EVENTOS DE PRUEBA</span><h2>Simular en preview</h2></div><Play size={16} /></div>
         <div className="event-test-grid">{Object.entries(testLabels).map(([kind, label]) => <button key={kind} onClick={() => runTest(kind)}>{label}</button>)}</div>

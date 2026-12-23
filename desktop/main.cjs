@@ -6,6 +6,7 @@ const { normalizeEvent } = require('./event-normalizer.cjs');
 const { createTikTokAuth } = require('./tiktok-auth.cjs');
 const { LirienLiveConnector } = require('./live-connector.cjs');
 const { createExperienceEngine } = require('./lirien-experience.cjs');
+const { defaultActionRules, normalizeAction, normalizeActionRules, giftRulesById } = require('./action-rules.cjs');
 const tts = require('./tts.cjs');
 const oracleCards = require('../client/src/data/mara-cards.json');
 const APP_VERSION = '1.0.4';
@@ -43,6 +44,7 @@ const defaultGiftConfig = {
   corazonManos: { action: 'lectura completa', cards: 3, queueMove: 0, animation: 'burst', response: true },
 };
 let giftConfig = { ...defaultGiftConfig };
+let actionRules = normalizeActionRules(defaultActionRules);
 function normalizeGiftRule(rule = {}) {
   return {
     action: String(rule.action || 'LECTURA LIRIEN'),
@@ -59,6 +61,20 @@ function normalizeGiftConfig(config = {}) {
 function giftConfigFile() { return path.join(app.getPath('userData'), 'mara-gift-config.json'); }
 function loadGiftConfig() { try { giftConfig = normalizeGiftConfig({ ...defaultGiftConfig, ...JSON.parse(fs.readFileSync(giftConfigFile(), 'utf8')) }); } catch { giftConfig = normalizeGiftConfig(defaultGiftConfig); } }
 function saveGiftConfig() { try { fs.mkdirSync(path.dirname(giftConfigFile()), { recursive: true }); fs.writeFileSync(giftConfigFile(), JSON.stringify(giftConfig, null, 2)); } catch {} }
+function actionRulesFile() { return path.join(app.getPath('userData'), 'lirien-action-rules.json'); }
+function loadActionRules() {
+  try { actionRules = normalizeActionRules(JSON.parse(fs.readFileSync(actionRulesFile(), 'utf8'))); }
+  catch {
+    actionRules = normalizeActionRules(defaultActionRules);
+    const legacyKeys = new Set(Object.keys(defaultGiftConfig));
+    for (const [giftId, rule] of Object.entries(giftConfig)) {
+      if (legacyKeys.has(giftId) || actionRules[giftId]) continue;
+      actionRules[`gift-${giftId}`] = normalizeAction({ ...rule, id: `gift-${giftId}`, name: rule.giftName || rule.action || `Regalo ${giftId}`, type: 'gift', giftId, responseMode: Number(rule.cards) >= 3 ? 'deep' : Number(rule.cards) === 2 ? 'extended' : 'brief' }, { id: `gift-${giftId}`, type: 'gift', giftId });
+    }
+  }
+  giftConfig = { ...giftConfig, ...giftRulesById(actionRules) };
+}
+function saveActionRules() { try { fs.mkdirSync(path.dirname(actionRulesFile()), { recursive: true }); fs.writeFileSync(actionRulesFile(), JSON.stringify(actionRules, null, 2)); } catch {} }
 const defaultOverlayLayout = {
   brand: { label: 'Logo y encabezado', visible: true, x: 5, y: 2, width: 90, height: 8, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
   hero: { label: 'Holograma de LIRIEN', visible: true, x: 5, y: 9, width: 90, height: 45, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1 },
@@ -329,7 +345,7 @@ else {
     if (win.isMinimized()) win.restore();
     win.focus();
   });
-  app.whenReady().then(async () => { loadGiftConfig(); loadOverlayLayout(); experienceEngine = createExperienceEngine({ cards: oracleCards, durationMs: 1200, onReading: applyExperienceReading, onReadingEnd: finishExperienceReading, speak: (text) => tts.speak(text, { voice: 'local', language: 'es' }) }); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
+  app.whenReady().then(async () => { loadGiftConfig(); loadActionRules(); loadOverlayLayout(); experienceEngine = createExperienceEngine({ cards: oracleCards, actions: actionRules, durationMs: 1200, onReading: applyExperienceReading, onReadingEnd: finishExperienceReading, speak: (text, speechOptions = {}) => speechOptions.enabled === false ? undefined : tts.speak(text, { voice: 'local', language: 'es' }) }); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
   ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: tts.status().available, tts: tts.status(), overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), verticalWindowSize: { width: 360, height: 640 }, outputResolution: '1080x1920', outputAspectRatio: '9:16', tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: tiktokAuth?.status?.() }));
   ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
@@ -346,6 +362,8 @@ else {
   ipcMain.handle('mara:logout-tiktok', async () => { if (tiktokConnected) disconnectLive(); sessionState = 'idle'; return tiktokAuth.logout(); });
   ipcMain.handle('mara:get-gift-config', () => giftConfig);
   ipcMain.handle('mara:set-gift-config', (_event, config) => { giftConfig = normalizeGiftConfig({ ...defaultGiftConfig, ...(config || {}) }); saveGiftConfig(); return { ok: true, config: giftConfig }; });
+  ipcMain.handle('mara:get-action-rules', () => actionRules);
+  ipcMain.handle('mara:set-action-rules', (_event, rules) => { const next = normalizeActionRules(rules || {}); for (const key of Object.keys(actionRules)) delete actionRules[key]; Object.assign(actionRules, next); giftConfig = { ...giftConfig, ...giftRulesById(actionRules) }; saveActionRules(); saveGiftConfig(); return { ok: true, rules: actionRules }; });
   ipcMain.handle('mara:get-overlay-layout', () => overlayLayout);
   ipcMain.handle('mara:set-overlay-layout', (_event, layout) => ({ ok: true, layout: saveOverlayLayout(layout) }));
   ipcMain.handle('mara:get-gifts', async (_event, username) => {

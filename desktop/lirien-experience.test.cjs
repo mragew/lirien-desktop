@@ -56,3 +56,26 @@ test('una lectura activa conserva las siguientes lecturas en cola', () => {
   assert.equal(readings.length, 1);
   return new Promise((resolve) => setTimeout(() => { assert.equal(readings.length, 2); resolve(); }, 40));
 });
+
+test('acciones configurables aplican cooldown y conservan el contrato de la lectura', () => {
+  const { readings, engine } = setup();
+  const configured = { cards: 2, animation: 'gold', responseMode: 'extended', cooldownSec: 60, name: 'Rosquilla configurada' };
+  const first = engine.handle({ type: 'gift', user: '@ana', gift: 'Rosquilla', giftId: 'real-77' }, configured);
+  const second = engine.handle({ type: 'gift', user: '@ana', gift: 'Rosquilla', giftId: 'real-77' }, configured);
+  assert.equal(first.queued, true);
+  assert.equal(second.suppressed, true);
+  assert.equal(readings[0].cards.length, 2);
+  assert.equal(readings[0].animation, 'gold');
+});
+
+test('la bolsa de selección de tap tap no repite personas hasta agotarse', () => {
+  const readings = [];
+  const engine = createExperienceEngine({ cards, durationMs: 0, actions: { taps2000: { cards: 1, threshold: 2000, cooldownSec: 0, enabled: true } }, onReading: (reading) => readings.push(reading) });
+  engine.handle({ type: 'chat', user: '@ana', comment: 'Pregunta A' });
+  engine.handle({ type: 'chat', user: '@bia', comment: 'Pregunta B' });
+  const originalRandom = Math.random;
+  Math.random = () => 0;
+  try { engine.handle({ type: 'like', user: '@ana', count: 4000 }); } finally { Math.random = originalRandom; }
+  assert.equal(readings.length, 2);
+  assert.notEqual(readings[0].user, readings[1].user);
+});

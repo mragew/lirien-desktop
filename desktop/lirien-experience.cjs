@@ -7,6 +7,26 @@ function clean(value) {
   return String(value || '').replace(/\s+/g, ' ').trim();
 }
 
+function classifyComment(value) {
+  const comment = clean(value);
+  if (!comment) return { kind: 'empty', priority: 'null', usable: false };
+  const normalized = comment
+    .toLocaleLowerCase('es')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\p{Extended_Pictographic}\p{S}\p{P}]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!normalized) return { kind: 'trivial', priority: 'null', usable: false };
+
+  const trivial = /^(hola+|hey+|holi+|buenas?|buenas noches|buenos dias|jaja+|jeje+|gracias+|linda|hermosa|saludos|ok|okay|si|no|wow|xd|dale|te amo|me encanta)$/i;
+  if (trivial.test(normalized)) return { kind: 'trivial', priority: 'null', usable: false };
+
+  const questionSignal = /\b(que|como|cuando|donde|quien|cual|por que|porque|sera|puedo|debo|tengo|necesito|quiero saber|me gustaria|me ira|que viene|que hago|ayudame)\b/i;
+  if (/[?¿]/.test(comment) || questionSignal.test(normalized)) return { kind: 'question', priority: 'low', usable: true };
+  return { kind: 'social', priority: 'null', usable: false };
+}
+
 function defaultGiftPriority(giftName, rule = {}) {
   if (rule.immediate) return 'immediate';
   const name = clean(giftName).toLocaleLowerCase('es');
@@ -147,8 +167,9 @@ function createExperienceEngine(options = {}) {
     const user = rememberUser(event?.user);
     if (event?.type === 'chat') {
       const comment = clean(event.comment);
-      if (comment && user !== '@usuario') questions.set(user, comment);
-      return { handled: true, kind: 'chat' };
+      const classification = classifyComment(comment);
+      if (classification.usable && user !== '@usuario') questions.set(user, comment);
+      return { handled: true, kind: 'chat', classification };
     }
     if (event?.type === 'follow') {
       const action = actionFor('follow', { name: 'NUEVO SEGUIDOR', cards: 1, animation: 'violet', responseMode: 'brief', cooldownSec: 30 });
@@ -198,4 +219,4 @@ function createExperienceEngine(options = {}) {
   return { handle, enqueue, reset, getState: () => ({ active, queueLength: queue.length, tapCount, eligibleUsers: [...eligibleUsers], selectionBag: [...selectionBag] }) };
 }
 
-module.exports = { BASE_QUESTION, createExperienceEngine };
+module.exports = { BASE_QUESTION, classifyComment, createExperienceEngine };

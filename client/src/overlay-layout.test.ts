@@ -37,4 +37,12 @@ describe("overlay layout", () => {
     expect(item.opacity).toBe(defaultOverlayLayout.cardOne.limits.opacity.min);
     expect(item.backgroundOpacity).toBe(defaultOverlayLayout.cardOne.limits.backgroundOpacity.max);
   });
+
+  it("conserva propiedades visuales WYSIWYG nuevas al migrar un layout", () => {
+    const layout = mergeOverlayLayout({ response: { fontFamily: "Georgia", textColor: "#8ce8ff" } });
+    expect(layout.response.fontFamily).toBe("Georgia");
+    expect(layout.response.textColor).toBe("#8ce8ff");
+    expect(layout.cardOne.fontFamily).toBe("Inter");
+    expect(layout.cardOne.textColor).toBe("#f7efff");
+  });
 });

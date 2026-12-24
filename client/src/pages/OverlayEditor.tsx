@@ -59,6 +59,8 @@ export default function OverlayEditor() {
     const target = event.currentTarget as HTMLElement;
     if (event.button !== 0 || layout[key].locked) return;
     const rect = target.getBoundingClientRect();
+    setHistory((previous) => [...previous.slice(-29), clone(layout)]);
+    setFuture([]);
     elementDragRef.current = { pointerId: event.pointerId, key, x: event.clientX, y: event.clientY, left: layout[key].x, top: layout[key].y, width: rect.width, height: rect.height };
     target.setPointerCapture?.(event.pointerId);
     setSelected(key);
@@ -99,6 +101,8 @@ export default function OverlayEditor() {
           {fields.map((field) => <label key={field}><span>{field === "x" ? "POSICIÓN X" : field === "y" ? "POSICIÓN Y" : field === "width" ? "ANCHO" : "ALTO"}<b>{item[field]}%</b></span><input disabled={disabled} type="range" min={item.limits[field].min} max={item.limits[field].max} step="0.1" value={item[field]} onChange={(event) => update(field, Number(event.target.value))} /></label>)}
           <label><span>ALINEACIÓN HORIZONTAL <b>{item.textAlign}</b></span><select disabled={disabled} value={item.textAlign} onChange={(event) => update("textAlign", event.target.value)}><option value="left">Izquierda</option><option value="center">Centrada</option><option value="right">Derecha</option></select></label>
           <label><span>ALINEACIÓN VERTICAL <b>{item.verticalAlign}</b></span><select disabled={disabled} value={item.verticalAlign} onChange={(event) => update("verticalAlign", event.target.value)}><option value="top">Arriba</option><option value="center">Centro</option><option value="bottom">Abajo</option></select></label>
+          <label><span>TIPOGRAFÍA <b>{item.fontFamily}</b></span><select disabled={disabled} value={item.fontFamily} onChange={(event) => update("fontFamily", event.target.value)}><option value="Inter">Inter tecnológica</option><option value="Georgia">Georgia editorial</option><option value="system">Sistema</option></select></label>
+          <label><span>COLOR DEL TEXTO <b>{item.textColor}</b></span><input disabled={disabled} type="color" value={item.textColor} onChange={(event) => update("textColor", event.target.value)} /></label>
           <label><span>TAMAÑO DE TEXTO <b>{item.fontSize}%</b></span><input disabled={disabled} type="range" min={item.limits.fontSize.min} max={item.limits.fontSize.max} step="1" value={item.fontSize} onChange={(event) => update("fontSize", Number(event.target.value))} /></label>
           <label><span>INTERLINEADO <b>{item.lineHeight.toFixed(2)}</b></span><input disabled={disabled} type="range" min={item.limits.lineHeight.min} max={item.limits.lineHeight.max} step="0.05" value={item.lineHeight} onChange={(event) => update("lineHeight", Number(event.target.value))} /></label>
           <label><span>ESCALA <b>{Math.round((item.scale ?? 1) * 100)}%</b></span><input disabled={disabled} type="range" min={item.limits.scale.min} max={item.limits.scale.max} step="0.01" value={item.scale ?? 1} onChange={(event) => update("scale", Number(event.target.value))} /></label>

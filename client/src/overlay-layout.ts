@@ -11,6 +11,7 @@ export type OverlayLayoutItem = {
   x: number; y: number; width: number; height: number; opacity: number; rotation: number; tone: number; scale: number;
   animationEnabled: boolean; animationSpeed: number; textAlign: "left" | "center" | "right";
   verticalAlign: "top" | "center" | "bottom"; fontSize: number; lineHeight: number;
+  fontFamily: "Inter" | "Georgia" | "system"; textColor: string;
   background: "transparent" | "panel" | "violet" | "cyan"; backgroundOpacity: number; limits: OverlayLayoutLimits;
 };
 export type OverlayLayout = Record<OverlayLayoutKey, OverlayLayoutItem>;
@@ -36,7 +37,7 @@ const limitsFor = (key: OverlayLayoutKey): OverlayLayoutLimits => {
 const item = (key: OverlayLayoutKey, label: string, x: number, y: number, width: number, height: number, options: Partial<OverlayLayoutItem> = {}): OverlayLayoutItem => ({
   label, visible: true, active: true, locked: false, critical: false, x, y, width, height, opacity: 1, rotation: 0, tone: 0, scale: 1,
   animationEnabled: true, animationSpeed: 1, textAlign: "center", verticalAlign: "center", fontSize: 100, lineHeight: 1.35,
-  background: "panel", backgroundOpacity: 0.9, limits: limitsFor(key), ...options,
+  fontFamily: "Inter", textColor: "#f7efff", background: "panel", backgroundOpacity: 0.9, limits: limitsFor(key), ...options,
 });
 export const defaultOverlayLayout: OverlayLayout = {
   brand: item("brand", "Título y logo", 3, 3, 94, 8, { locked: true, critical: true, fontSize: 115, lineHeight: 1.1 }),

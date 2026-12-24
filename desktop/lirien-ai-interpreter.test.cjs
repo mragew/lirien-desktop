@@ -78,3 +78,15 @@ test('cada lectura queda aislada por readingId y la IA no puede cambiar cartas n
   assert.equal(readings[0].cards.length, 1);
   assert.ok(readings[0].response.cardSegments.length >= 1);
 });
+
+test('pregunta normal usa el intérprete IA sin generar cartas y conserva usuario', async () => {
+  const social = [];
+  const interpret = createAiInterpreter({ provider: async () => ({ fullText: 'Gemini responde a la pregunta normal.', shortText: 'Gemini responde a la pregunta normal.', advice: 'Observa tus señales.' }), timeoutMs: 100 });
+  const engine = createExperienceEngine({ cards, durationMs: 0, interpretQuestion: interpret, onSocialResponse: (response) => social.push(response) });
+  engine.handle({ type: 'chat', user: '@pregunta', comment: '¿Cómo está mi empresa según mis redes?', eventId: 'question-1' });
+  await wait(20);
+  assert.equal(social.length, 1);
+  assert.equal(social[0].user, '@pregunta');
+  assert.equal(social[0].aiSource, 'gemini');
+  assert.match(social[0].text, /Gemini responde/);
+});

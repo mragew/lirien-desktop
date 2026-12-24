@@ -68,6 +68,7 @@ function createExperienceEngine(options = {}) {
   const onSocialResponse = typeof options.onSocialResponse === 'function' ? options.onSocialResponse : () => {};
   const createAdvancedReading = typeof options.createAdvancedReading === 'function' ? options.createAdvancedReading : undefined;
   const interpretReading = typeof options.interpretReading === 'function' ? options.interpretReading : undefined;
+  const interpretQuestion = typeof options.interpretQuestion === 'function' ? options.interpretQuestion : undefined;
   const speak = typeof options.speak === 'function' ? options.speak : () => {};
   const getSettings = typeof options.getSettings === 'function' ? options.getSettings : () => ({ durationMs: options.durationMs ?? 1200, socialCooldownSec: options.socialCooldownSec ?? 18, socialInviteRate: options.socialInviteRate ?? 0.25, autoResponse: true, fanClubEnabled: true });
   function settings() { return getSettings() || {}; }
@@ -260,7 +261,12 @@ function createExperienceEngine(options = {}) {
       if (currentSettings.autoResponse === false) return { handled: true, kind: 'chat', classification, social: null, suppressed: true };
       if (classification.usable && user !== '@usuario' && !onCooldown('question:global', socialCooldownSec)) {
         const baseResponse = baseQuestionResponseFor(user, comment);
-        onSocialResponse(baseResponse);
+        const questionId = createReadingId(event, user);
+        if (interpretQuestion) {
+          Promise.resolve(interpretQuestion({ job: { readingId: questionId, domain: 'oracle', kind: 'question', user, question: comment, cards: 0, priority: 'low' }, question: { user, comment, readingId: questionId }, fallback: baseResponse }))
+            .then((response) => onSocialResponse({ ...baseResponse, ...(response?.fullText ? { text: response.shortText || response.fullText, fullText: response.fullText, aiSource: response.aiSource, aiStatus: response.aiStatus, aiLatencyMs: response.aiLatencyMs, readingId: questionId } : {}) }))
+            .catch(() => onSocialResponse({ ...baseResponse, aiSource: 'fallback', aiStatus: 'fallback', readingId: questionId }));
+        } else onSocialResponse(baseResponse);
         return { handled: true, kind: 'chat', classification, social: baseResponse };
       }
       if (!classification.usable && user !== '@usuario' && !onCooldown('social:global', socialCooldownSec)) {

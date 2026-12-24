@@ -37,6 +37,7 @@ declare global {
       getAiStatus?: () => Promise<MaraAiStatus>;
       configureAi?: (config: { apiKey: string; model?: string }) => Promise<{ ok: boolean; status: MaraAiStatus; error?: string }>;
       resetAi?: () => Promise<{ ok: boolean; status: MaraAiStatus }>;
+      testAi?: () => Promise<{ ok: boolean; status: MaraAiStatus; response: { fullText: string; shortText: string; advice: string; aiSource: string; aiStatus: string; aiLatencyMs?: number } }>;
       getSettings?: () => Promise<LirienRuntimeSettings>;
       setSettings?: (settings: LirienRuntimeSettings) => Promise<{ ok: boolean; settings: LirienRuntimeSettings }>;
       getMusicState?: () => Promise<LirienMusicState>;

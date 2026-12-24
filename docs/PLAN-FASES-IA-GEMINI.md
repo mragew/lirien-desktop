@@ -81,7 +81,7 @@ Las Fases 2 y 3 fueron implementadas sobre `desktop/lirien-ai-interpreter.cjs`, 
 
 También se añadieron los canales IPC `mara:ai-models` y `mara:ai-cancel`, junto con sus contratos en preload y TypeScript. Las Fases 2 y 3 están aprobadas por pruebas automatizadas simuladas. La prueba real contra Google todavía no se ha ejecutado porque requiere una API key válida del usuario.
 
-Las Fases 4 y 5 permanecen pendientes y no se consideran completadas.
+La Fase 4 queda aprobada mediante pruebas simuladas. La Fase 5 queda parcialmente verificada: la auditoría automatizada de seguridad y persistencia base está aprobada, pero la batería visual individual y la persistencia real en Windows siguen pendientes.
 
 ## Fase 4 — Integración del flujo LIRIEN
 
@@ -111,6 +111,12 @@ Verificar el recorrido interno completo sin cambiar la autoridad del motor de ev
 - Las reglas existentes permanecen sin cambios.
 
 ## Fase 5 — Diagnóstico funcional, persistencia y seguridad
+
+### Estado verificado
+
+Se añadieron pruebas de flujo para el motor local, `MaraOracleRuntime`, preguntas normales, interpretación de lecturas, entrega al overlay mediante `onReading`, entrega al TTS, fallback, aislamiento concurrente por `readingId` y auditoría estática de `safeStorage` e IPC. Estas pruebas simuladas están aprobadas.
+
+La interfaz todavía no ejecuta una batería visual de ocho diagnósticos independientes ni se ha realizado una prueba real con una API key. Por esa razón, la Fase 5 queda verificada en su base automatizada, pero la validación funcional de escritorio y la persistencia real en Windows siguen pendientes.
 
 ### Objetivo
 
@@ -145,5 +151,11 @@ Cerrar la validación de escritorio antes de cualquier prueba real con TikTok LI
 5. Implementar Fase 5 y ejecutar la auditoría final.
 6. Solicitar al usuario la API key para la primera prueba real.
 7. Ejecutar la prueba real desde la interfaz.
+
+## Fase 6 — Validación real controlada
+
+La Fase 6 no estaba definida en el documento original. Se establece como la etapa posterior a las pruebas simuladas y no implica nuevos cambios en reglas de TikTok, regalos, cartas, prioridades o cola.
+
+Su alcance será introducir la API key del usuario desde la interfaz, consultar modelos, ejecutar `PROBAR CONEXIÓN`, ejecutar `PROBAR RESPUESTA IA`, verificar una lectura real con overlay y TTS, retirar la clave con `USAR FALLBACK` y registrar el resultado observado. Esta fase no se puede marcar como aprobada sin una respuesta real de Google Gemini.
 
 Cada fase debe terminar con `pnpm check`, pruebas automatizadas, `pnpm build:static`, `node --check` para los archivos Electron, `git diff --check` y un commit separado en `feat/lirien-ai-providers`. No se generarán instaladores ni releases durante estas fases.

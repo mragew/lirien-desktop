@@ -40,7 +40,11 @@ jobs:
             (Get-FileHash release/lirien-desktop-windows.zip -Algorithm SHA256).Hash + "  lirien-desktop-windows.zip"
           )
           $hashes | Tee-Object -FilePath release/SHA256SUMS.txt
-          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("### SHA-256`n`n" + ($hashes -join "`n"))
+          $sizes = @(
+            "LIRIEN-Setup-1.0.4.exe  $((Get-Item release/LIRIEN-Setup-1.0.4.exe).Length) bytes"
+            "lirien-desktop-windows.zip  $((Get-Item release/lirien-desktop-windows.zip).Length) bytes"
+          )
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("### Artefactos`n`n" + (($sizes + "" + $hashes) -join "`n"))
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
         with:

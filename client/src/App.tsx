@@ -10,10 +10,14 @@ import { loginErrorMessage } from "./const";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import Overlay from "./pages/Overlay";
-import OverlayEditor from "./pages/OverlayEditor";
 
 function isStandaloneOverlayPath(pathname: string) {
   return pathname.includes("/lirien-overlay") || pathname.includes("/mara-overlay");
+}
+
+function LegacyEditorRedirect() {
+  useEffect(() => { window.location.replace("#/"); }, []);
+  return <Home />;
 }
 
 function Router() {
@@ -21,7 +25,7 @@ function Router() {
     <WouterRouter hook={useHashLocation}>
       <Switch>
         <Route path="/" component={Home} />
-        <Route path="/design-editor" component={OverlayEditor} />
+        <Route path="/design-editor" component={LegacyEditorRedirect} />
         <Route path="/404" component={NotFound} />
         <Route component={NotFound} />
       </Switch>

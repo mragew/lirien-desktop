@@ -128,6 +128,15 @@ export default function Overlay({ preview = false, stateOverride, layout: layout
   const segments = state.cardSegments || [];
   const [readingStep, setReadingStep] = useState(0);
   useEffect(() => {
+    if (preview) return;
+    document.documentElement.classList.add("overlay-transparent-document");
+    document.body.classList.add("overlay-transparent-document");
+    return () => {
+      document.documentElement.classList.remove("overlay-transparent-document");
+      document.body.classList.remove("overlay-transparent-document");
+    };
+  }, [preview]);
+  useEffect(() => {
     setReadingStep(0);
     if (!state.readingActive || segments.length <= 1) return;
     const timer = window.setInterval(() => setReadingStep((step) => Math.min(step + 1, segments.length)), 1100);
@@ -141,27 +150,54 @@ export default function Overlay({ preview = false, stateOverride, layout: layout
   const responseBody = activeSegment && !showingSummary
     ? `${activeSegment.position ? `${activeSegment.position}: ` : ""}${activeSegment.meaning} ${activeSegment.advice}`
     : state.readingSynthesis || state.readingAdvice || state.readingText;
+  const latestQuestion = state.chat[0];
+  const recentActivity = state.activity?.[0];
+  const lastFollower = state.activity?.find((event) => event.type === "follow");
+  const lastGift = state.activity?.find((event) => event.type === "gift");
+  const lastQuiéreme = state.activity?.find((event) => event.type === "member" || /qui[eé]reme|fan club/i.test(event.gift || ""));
+  const recentActivityText = [
+    `ÚLTIMO SEGUIDOR · ${lastFollower?.user || "—"}`,
+    `ÚLTIMO REGALO · ${lastGift?.gift || lastGift?.user || "—"}`,
+    `ÚLTIMO QUIÉREME · ${lastQuiéreme?.user || "—"}`,
+  ].join("   /   ");
+  const upcomingConsultations = state.queue.length
+    ? `PRÓXIMAS CONSULTAS · ${state.queue.slice(0, 4).map((user, index) => `${index + 1}. ${user}`).join(" · ")}`
+    : state.fanTicker;
+  const cardSlots = Array.from({ length: 3 }, (_, index) => {
+    const name = state.cardNames?.[index] || segments[index]?.name || (index === 0 && state.cards ? card.title : "");
+    return { name, card: name ? cardForName(name) : undefined };
+  });
   const select = (event: MouseEvent, key: OverlayLayoutKey) => { if (!onSelectElement) return; event.stopPropagation(); onSelectElement(key); };
   return (
     <main className={`mara-overlay-scene ${preview ? "mara-overlay-preview" : "mara-overlay-standalone"} animation-${state.animation}`}>
-      <div className="overlay-noise" /><div className="overlay-scanline" />
-      <header className={`overlay-brand ${selectedElement === "brand" ? "editor-selected" : ""}`} data-editor-key="brand" style={layoutStyle(layout.brand)} onClick={(event) => select(event, "brand")}>
-        <img src={publicAsset("assets/branding/agew-mark-logo-reference.png")} alt="AGEW MARK" />
-        <div><span>{oracleIdentity.publicName} : {oracleIdentity.descriptor}</span><small>de {oracleIdentity.sourceCompany} · {oracleIdentity.publicName} EN VIVO · {state.username} · {state.followerCount || "—"} seguidores</small></div>
-      </header>
-      <section className={`overlay-hero ${selectedElement === "hero" ? "editor-selected" : ""}`} data-editor-key="hero" style={layoutStyle(layout.hero)} onClick={(event) => select(event, "hero")}>
-        <div className="overlay-aura" /><div className="overlay-orbit orbit-a" /><div className="overlay-orbit orbit-b" />
-        <div className="mara-hologram" aria-label={oracleIdentity.hologramAlt}><div className="mara-hologram-particles" /><div className="mara-hologram-scan" /><img className="overlay-mara" src={publicAsset("assets/lirien-hologram-approved.png")} alt={oracleIdentity.hologramAlt} /><div className="mara-hologram-core" /></div>
-        <div className="overlay-user"><span>{state.username}</span><small>{state.viewerCount || "—"} espectadores</small></div>
-      </section>
-      <section className="overlay-reading">
-        <div className={`overlay-question ${selectedElement === "question" ? "editor-selected" : ""}`} data-editor-key="question" style={layoutStyle(layout.question)} onClick={(event) => select(event, "question")}><small>RESPONDIENDO A</small><strong>{state.activeUser}</strong><span>{state.activeEvent === "idle" ? "Vista previa del LIVE" : state.activeEvent}</span></div>
-        <div className={`overlay-card ${selectedElement === "card" ? "editor-selected" : ""}`} data-editor-key="card" style={layoutStyle(layout.card)} onClick={(event) => select(event, "card")}><img className="overlay-card-image" src={publicAsset(`assets/cards/${activeSegment?.name ? cardCatalog.find((item) => item.aliases.some((alias) => activeSegment.name.toUpperCase().includes(alias)))?.image || card.image : card.image}`)} alt={`Carta ${activeSegment?.name || card.title}`} onError={(event) => { event.currentTarget.src = publicAsset("assets/cards/01-el-origen.jpg"); }} /><span>{activeSegment ? (activeSegment.position || `CARTA ${Math.min(readingStep + 1, segments.length)}`) : state.cards ? `${state.cards} ${state.cards === 1 ? "CARTA" : "CARTAS"}` : "CARTA EN ESPERA"}</span><b>{activeSegment?.name || (state.cards ? card.title : "Se activa con un regalo")}</b></div>
-        <div className={`overlay-response ${selectedElement === "response" ? "editor-selected" : ""}`} data-editor-key="response" style={layoutStyle(layout.response)} onClick={(event) => select(event, "response")}><h2>{responseHeading}:</h2><p>{responseBody}</p>{showingSummary && state.gratitude && <small className="overlay-gratitude">{state.gratitude}</small>}</div>
-      </section>
-      <div className={`overlay-ticker ${selectedElement === "ticker" ? "editor-selected" : ""}`} data-editor-key="ticker" style={layoutStyle(layout.ticker)} onClick={(event) => select(event, "ticker")}><Sparkles size={14} /><span>{state.ticker}</span><i>EN VIVO</i></div>
-      <div className={`overlay-fan-ticker ${selectedElement === "fanTicker" ? "editor-selected" : ""}`} data-editor-key="fanTicker" style={layoutStyle(layout.fanTicker)} onClick={(event) => select(event, "fanTicker")}><Heart size={14} fill="currentColor" /><span>{state.fanTicker}</span></div>
-      <footer className={`overlay-footer ${selectedElement === "footer" ? "editor-selected" : ""}`} data-editor-key="footer" style={layoutStyle(layout.footer)} onClick={(event) => select(event, "footer")}><div className="overlay-rules"><div className="overlay-section-title"><Sparkles size={13} /> CUADERNO DE RESONANCIA</div>{oracleGiftRules.map((rule) => <span key={rule.gift}>✦ {rule.gift} · {rule.reading}</span>)}</div><div className="overlay-queue"><div className="overlay-section-title"><Users size={13} /> EN FILA</div>{state.queue.slice(0, 6).map((user, index) => <span key={`${user}-${index}`}><b>{index + 1}</b>{user}</span>)}</div></footer>
+      <div className="mara-overlay-canvas">
+        <div className="overlay-noise" /><div className="overlay-scanline" />
+        <header className={`overlay-brand ${selectedElement === "brand" ? "editor-selected" : ""}`} data-editor-key="brand" style={layoutStyle(layout.brand)} onClick={(event) => select(event, "brand")}>
+          <img src={publicAsset("assets/branding/agew-mark-logo-reference.png")} alt="AGEW MARK" />
+          <div><span>{oracleIdentity.publicName} : {oracleIdentity.descriptor}</span><small>de {oracleIdentity.sourceCompany} · {oracleIdentity.publicName} EN VIVO · {state.username} · {state.followerCount || "—"} seguidores</small></div>
+        </header>
+        <section className={`overlay-hero ${selectedElement === "hero" ? "editor-selected" : ""}`} data-editor-key="hero" style={layoutStyle(layout.hero)} onClick={(event) => select(event, "hero")} aria-label={oracleIdentity.hologramAlt}>
+          <div className="overlay-aura" /><div className="overlay-orbit orbit-a" /><div className="overlay-orbit orbit-b" />
+          <div className="mara-hologram"><div className="mara-hologram-particles" /><div className="mara-hologram-scan" /><img className="overlay-mara" src={publicAsset("assets/lirien-hologram-approved.png")} alt={oracleIdentity.hologramAlt} /><div className="mara-hologram-core" /></div>
+        </section>
+        <section className={`overlay-question ${selectedElement === "question" ? "editor-selected" : ""}`} data-editor-key="question" style={layoutStyle(layout.question)} onClick={(event) => select(event, "question")}>
+          <small>USUARIO</small><strong>{state.activeUser || state.username}</strong>
+          <span><b>PREGUNTAS</b> · {latestQuestion?.comment || (state.activeEvent === "idle" ? "Esperando consulta del LIVE" : state.activeEvent)}</span>
+          <span><b>MODELO DE PREGUNTA</b> · {state.domain || state.spread || "Lectura LIRIEN"}</span>
+        </section>
+        <section className={`overlay-response ${selectedElement === "response" ? "editor-selected" : ""}`} data-editor-key="response" style={layoutStyle(layout.response)} onClick={(event) => select(event, "response")}>
+          <h2>{responseHeading}</h2><small className="overlay-response-recipient">PARA {state.activeUser || state.username}</small><p>{responseBody}</p>{showingSummary && state.gratitude && <small className="overlay-gratitude">{state.gratitude}</small>}
+        </section>
+        <div className={`overlay-card-row ${selectedElement === "card" ? "editor-selected" : ""}`} data-editor-key="card" style={layoutStyle(layout.card)} onClick={(event) => select(event, "card")}>
+          {cardSlots.map((slot, index) => <div className="overlay-card-slot" key={index}><span className="overlay-card-number">{index + 1}</span>{slot.card && <img className="overlay-card-image" src={publicAsset(`assets/cards/${slot.card.image}`)} alt={`Carta ${slot.name}`} onError={(event) => { event.currentTarget.src = publicAsset("assets/cards/01-el-origen.jpg"); }} />}<b>{slot.name || "CARTA EN ESPERA"}</b></div>)}
+        </div>
+        <footer className={`overlay-footer overlay-rules-panel ${selectedElement === "footer" ? "editor-selected" : ""}`} data-editor-key="footer" style={layoutStyle(layout.footer)} onClick={(event) => select(event, "footer")}>
+          <div className="overlay-section-title"><Sparkles size={13} /> CUADERNO DE RESONANCIA · REGLAS DE REGALOS</div>
+          <div className="overlay-rules">{oracleGiftRules.map((rule) => <span key={rule.gift}>✦ {rule.gift} = {rule.reading}</span>)}</div>
+        </footer>
+        <div className={`overlay-ticker ${selectedElement === "ticker" ? "editor-selected" : ""}`} data-editor-key="ticker" style={layoutStyle(layout.ticker)} onClick={(event) => select(event, "ticker")}><Sparkles size={14} /><span>{recentActivity ? `ACTIVIDAD RECIENTE · ${recentActivityText}` : recentActivityText}</span><i>EN VIVO</i></div>
+        <div className={`overlay-fan-ticker ${selectedElement === "fanTicker" ? "editor-selected" : ""}`} data-editor-key="fanTicker" style={layoutStyle(layout.fanTicker)} onClick={(event) => select(event, "fanTicker")}><Users size={14} /><span>{upcomingConsultations}</span></div>
+      </div>
     </main>
   );
 }

@@ -16,7 +16,9 @@ La versión actual incluye la identidad LIRIEN, el lore empresarial vinculado co
 
 El centro de control permite editar el usuario del LIVE, consultar el estado de conexión, cargar regalos, asociar reglas y ejecutar pruebas de eventos. El overlay público se sirve en una ruta separada y no expone el panel administrativo.
 
-El editor interno vive dentro de la misma aplicación de escritorio en `#/design-editor`. Permite ajustar la visibilidad, posición, tamaño, rotación, opacidad y tono de los elementos del overlay. Los cambios se guardan como configuración local y no obligan a reconstruir el instalador para cada corrección puntual.
+El editor visual está integrado en un panel independiente debajo del Control Room; no forma parte de la escena pública. Permite ajustar visibilidad, posición, tamaño, rotación, opacidad, alineación, tipografía, fondo y animación. La vista previa y el Browser Source usan el mismo renderer y layout; al aplicar cambios se conserva la configuración en `userData` de Electron y en el respaldo local. Los enlaces heredados a `#/design-editor` redirigen al Control Room.
+
+El overlay es exclusivamente vertical: canvas lógico de **1080 × 1920 (9:16)**. En un navegador anfitrión horizontal permanece centrado, se escala proporcionalmente con `contain` y deja transparente el espacio sobrante. Su composición conserva encabezado, holograma a la izquierda e información a la derecha, respuesta, tres cartas horizontales, reglas de regalos alineadas a la derecha y dos franjas inferiores. No existe variante horizontal.
 
 El flujo de conexión mantiene tres estados independientes:
 
@@ -109,13 +111,14 @@ El renderer se construye con base relativa para funcionar dentro de `app.asar` y
 2. Confirmar `OVERLAY ACTIVO`.
 3. Confirmar `TIKTOK LIVE: ESPERANDO` cuando no haya transmisión.
 4. Confirmar `MOTOR DE EVENTOS: LISTO`.
-5. Abrir el editor interno y verificar el layout aprobado.
-6. Ejecutar eventos simulados desde `EVENTOS DE PRUEBA`.
-7. Abrir la URL del overlay en una ventana separada.
-8. Cargar la URL como fuente web en TikTok LIVE Studio cuando se realice la prueba de transmisión.
-9. Configurar las credenciales TikTok Developer mediante `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` y, si aplica, `TIKTOK_REDIRECT_URI`.
-10. Pulsar `AUTORIZAR` en LIRIEN y completar el consentimiento visible de TikTok.
-11. Repetir la prueba con una cuenta que tenga un LIVE activo.
+5. Revisar la escena completa y editarla desde el panel inferior; guardar y volver a abrir la app para comprobar la persistencia.
+6. Probar que `#/design-editor` vuelve al Control Room, y que la URL `/lirien-overlay/index.html` muestra solo la escena transparente vertical.
+7. Ejecutar eventos simulados desde `EVENTOS DE PRUEBA`.
+8. Abrir la URL del overlay en una ventana separada.
+9. Cargar la URL como fuente web en TikTok LIVE Studio cuando se realice la prueba de transmisión.
+10. Configurar las credenciales TikTok Developer mediante `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` y, si aplica, `TIKTOK_REDIRECT_URI`.
+11. Pulsar `AUTORIZAR` en LIRIEN y completar el consentimiento visible de TikTok.
+12. Repetir la prueba con una cuenta que tenga un LIVE activo.
 
 No se solicitan contraseñas ni cookies dentro de LIRIEN. La autorización oficial usa OAuth 2.0 + PKCE, valida `state`, intercambia el código en el proceso principal y guarda los tokens con `safeStorage` de Electron. TikTok debe tener registrada la redirect URI de escritorio, por defecto `http://127.0.0.1:8791/oauth/tiktok/callback`. La autorización de cuenta no garantiza por sí sola permisos de regalos/eventos LIVE: esos scopes o el relay de eventos deben estar aprobados y configurados por TikTok.
 

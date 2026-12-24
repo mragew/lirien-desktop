@@ -108,3 +108,19 @@ La fase solo se marca **APROBADA** cuando cada bloque tiene evidencia y no exist
 **Fecha y entorno:** ____________________  
 **Responsable:** ____________________  
 **Resultado:** PENDIENTE / APROBADA / RECHAZADA
+
+## Validación del Control Room y del canvas vertical
+
+Este bloque complementa las comprobaciones de overlay y no sustituye los pasos externos anteriores.
+
+| Comprobación | Resultado esperado | Evidencia |
+|---|---|---|
+| Abrir el Control Room | Preview completo, panel operativo/telemetría y editor separado debajo de la escena | Captura de la app |
+| Seleccionar y ajustar un elemento en el dock | El mismo módulo queda seleccionado y cambia en la escena superior, sin controles encima del overlay | Captura antes/después |
+| Aplicar layout y reiniciar LIRIEN | Las propiedades se recuperan desde la persistencia Electron y se reflejan en el preview y en el Browser Source | Capturas o registro |
+| Abrir `#/design-editor` | Redirección al Control Room, sin editor separado | URL/captura |
+| Renderizar en 1080×1920 | Canvas 9:16 completo; encabezado, holograma/información, respuesta, tres cartas, reglas y ambas franjas inferiores visibles | Captura de referencia |
+| Renderizar en 1920×1080 | Canvas 9:16 centrado y escalado proporcionalmente; laterales transparentes; sin deformación, recorte o reordenamiento | Captura del viewport |
+| Revisar salida pública | Transparencia exterior, sin panel de control y mismos módulos/layout que el preview | Captura de URL local |
+
+La verificación en TikTok LIVE Studio debe ejecutarse directamente allí y anotarse en la aceptación externa; una captura de navegador o prueba de Sandbox no es evidencia suficiente para marcarla como aprobada.

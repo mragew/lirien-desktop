@@ -60,12 +60,12 @@ const commonLimits: OverlayLayoutLimits = {
 const limitsFor = (key: OverlayLayoutKey): OverlayLayoutLimits => {
   const limits = structuredClone(commonLimits);
   if (key === "brand") { limits.width = { min: 60, max: 95 }; limits.height = { min: 5, max: 14 }; limits.fontSize = { min: 90, max: 130 }; }
-  if (key === "hero") { limits.width = { min: 60, max: 95 }; limits.height = { min: 25, max: 55 }; }
+  if (key === "hero") { limits.width = { min: 24, max: 85 }; limits.height = { min: 15, max: 55 }; }
   if (key === "question") { limits.height = { min: 4, max: 14 }; limits.fontSize = { min: 85, max: 180 }; }
-  if (key === "card") { limits.width = { min: 12, max: 36 }; limits.height = { min: 10, max: 30 }; }
+  if (key === "card") { limits.width = { min: 60, max: 95 }; limits.height = { min: 12, max: 30 }; }
   if (key === "response") { limits.height = { min: 10, max: 28 }; limits.fontSize = { min: 85, max: 180 }; }
-  if (key === "ticker" || key === "fanTicker") { limits.height = { min: 2, max: 8 }; limits.fontSize = { min: 80, max: 150 }; }
-  if (key === "footer") { limits.height = { min: 12, max: 30 }; }
+  if (key === "ticker" || key === "fanTicker") { limits.height = { min: 2, max: key === "fanTicker" ? 12 : 8 }; limits.fontSize = { min: 80, max: 150 }; }
+  if (key === "footer") { limits.height = { min: 8, max: 30 }; }
   return limits;
 };
 
@@ -96,15 +96,36 @@ const item = (key: OverlayLayoutKey, label: string, x: number, y: number, width:
 });
 
 export const defaultOverlayLayout: OverlayLayout = {
-  brand: item("brand", "Logo y encabezado", 5, 2, 90, 8, { locked: true, critical: true, fontSize: 105, lineHeight: 1.1, background: "panel" }),
-  hero: item("hero", "Holograma de LIRIEN", 5, 9, 90, 45, { locked: true, critical: true }),
-  question: item("question", "Pregunta", 54, 29, 41, 6, { fontSize: 115, lineHeight: 1.15, background: "panel" }),
-  card: item("card", "Carta", 68, 36, 22, 16, { fontSize: 115, lineHeight: 1.1, background: "panel" }),
-  response: item("response", "Respuesta", 54, 53, 42, 15, { fontSize: 125, lineHeight: 1.4, background: "panel" }),
-  ticker: item("ticker", "Ticker de eventos", 5, 36.5, 90, 3.2, { fontSize: 105, lineHeight: 1.1, background: "panel" }),
-  fanTicker: item("fanTicker", "Ticker Fan Club", 5, 40, 90, 3.2, { fontSize: 105, lineHeight: 1.1, background: "panel" }),
-  footer: item("footer", "Cuaderno y fila", 54, 70, 42, 20, { fontSize: 105, lineHeight: 1.25, background: "panel" }),
+  brand: item("brand", "Logo y encabezado", 2.1, 6.8, 93.8, 8.1, { locked: true, critical: true, fontSize: 105, lineHeight: 1.1, background: "panel" }),
+  hero: item("hero", "Holograma de LIRIEN", 5.5, 16.7, 34, 21.4, { locked: true, critical: true }),
+  question: item("question", "Usuario y preguntas", 40.8, 17.6, 34, 8.6, { fontSize: 115, lineHeight: 1.15, background: "panel", textAlign: "left" }),
+  card: item("card", "Tres cartas horizontales", 9.3, 39.3, 62.2, 17.9, { fontSize: 115, lineHeight: 1.1, background: "transparent" }),
+  response: item("response", "Respuesta LIRIEN", 40.8, 27.3, 34, 10, { fontSize: 125, lineHeight: 1.4, background: "panel", textAlign: "left" }),
+  ticker: item("ticker", "Actividad reciente", 0, 70.6, 100, 3.2, { fontSize: 105, lineHeight: 1.1, background: "panel" }),
+  fanTicker: item("fanTicker", "Próximas consultas", 0, 74.3, 100, 8.9, { fontSize: 105, lineHeight: 1.1, background: "panel" }),
+  footer: item("footer", "Regalos y reglas", 43.3, 58.6, 31.7, 10.5, { fontSize: 105, lineHeight: 1.25, background: "panel", textAlign: "right" }),
 };
+
+const previousDefaultGeometry: Partial<Record<OverlayLayoutKey, Pick<OverlayLayoutItem, "x" | "y" | "width" | "height">>> = {
+  brand: { x: 5, y: 2, width: 90, height: 8 },
+  hero: { x: 5, y: 9, width: 90, height: 45 },
+  question: { x: 54, y: 29, width: 41, height: 6 },
+  card: { x: 68, y: 36, width: 22, height: 16 },
+  response: { x: 54, y: 53, width: 42, height: 15 },
+  ticker: { x: 5, y: 36.5, width: 90, height: 3.2 },
+  fanTicker: { x: 5, y: 40, width: 90, height: 3.2 },
+  footer: { x: 54, y: 70, width: 42, height: 20 },
+};
+
+export const OVERLAY_CANVAS_WIDTH = 1080;
+export const OVERLAY_CANVAS_HEIGHT = 1920;
+
+export function fitOverlayCanvas(containerWidth: number, containerHeight: number) {
+  const width = Math.max(0, Number.isFinite(containerWidth) ? containerWidth : 0);
+  const height = Math.max(0, Number.isFinite(containerHeight) ? containerHeight : 0);
+  const scale = Math.min(width / OVERLAY_CANVAS_WIDTH, height / OVERLAY_CANVAS_HEIGHT);
+  return { width: OVERLAY_CANVAS_WIDTH * scale, height: OVERLAY_CANVAS_HEIGHT * scale, scale };
+}
 
 const clamp = (value: unknown, limits: NumericLimit, fallback: number) => {
   const numeric = Number(value);
@@ -115,14 +136,16 @@ export function normalizeOverlayLayoutItem(key: OverlayLayoutKey, saved: unknown
   const base = defaultOverlayLayout[key];
   const source = saved && typeof saved === "object" ? saved as Partial<OverlayLayoutItem> : {};
   const limits = base.limits;
+  const previous = previousDefaultGeometry[key];
+  const isPreviousDefault = Boolean(previous && (["x", "y", "width", "height"] as const).every((field) => Number(source[field]) === previous[field]));
   return {
     ...base,
     ...source,
     limits,
-    x: clamp(source.x, limits.x, base.x),
-    y: clamp(source.y, limits.y, base.y),
-    width: clamp(source.width, limits.width, base.width),
-    height: clamp(source.height, limits.height, base.height),
+    x: isPreviousDefault ? base.x : clamp(source.x, limits.x, base.x),
+    y: isPreviousDefault ? base.y : clamp(source.y, limits.y, base.y),
+    width: isPreviousDefault ? base.width : clamp(source.width, limits.width, base.width),
+    height: isPreviousDefault ? base.height : clamp(source.height, limits.height, base.height),
     opacity: clamp(source.opacity, limits.opacity, base.opacity),
     rotation: clamp(source.rotation, limits.rotation, base.rotation),
     scale: clamp(source.scale, limits.scale, base.scale),

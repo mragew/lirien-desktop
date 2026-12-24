@@ -13,8 +13,11 @@
 - Usuario LIVE editable, inicial `@mragew.games`.
 - Conectar, desconectar y estado explícito: esperando, buscando, conectado, offline, finalizado o error.
 - Vista previa del overlay real, no una imagen estática.
+- La vista previa debe mostrar completa la composición oficial 9:16 y compartir estado y configuración con la URL del overlay.
 - Pruebas de chat, follow, taps, regalos, Quiéreme, cartas y respuesta automática.
-- Preset activo basado en reglas y comportamiento, no posiciones manuales.
+- Panel visual independiente inferior, fuera de la escena, para seleccionar elementos, editar sus propiedades, deshacer/rehacer y guardar el layout.
+- Los cambios del editor deben reflejarse en la escena del Control Room y conservarse tras reiniciar la aplicación.
+- La ruta histórica `#/design-editor` debe redirigir al Control Room; no hay navegación a una pantalla de edición separada.
 - URL del overlay, copiar, abrir y reiniciar servidor.
 - El fallo de conexión TikTok no debe cerrar ni ocultar el overlay.
 
@@ -23,10 +26,17 @@
 - Ruta local pública dedicada `/lirien-overlay`.
 - No debe mostrar botones administrativos ni el panel de configuración.
 - Debe poder cargarse en TikTok LIVE Studio como fuente web.
-- Formato exclusivamente vertical 1080×1920; no existe modo horizontal.
-- Contenido: LIRIEN, carta, respuesta, cintas de eventos, Fan Club y últimos seis usuarios.
+- Canvas fijo de 1080×1920 (9:16), exclusivamente vertical; no existe modo horizontal.
+- En anfitriones horizontales, centrar y escalar proporcionalmente con `contain`, mantener los laterales transparentes y evitar deformaciones, recortes o reordenamiento.
+- Composición: (1) encabezado/logo; (2) holograma grande sin texto a la izquierda e información/consultas a la derecha; (3) respuesta debajo de esa información; (4) tres espacios horizontales numerados para cartas; (5) módulo de regalos y reglas debajo de las cartas, alineado a la derecha; (6) franjas inferiores de actividad reciente y próximas consultas.
+- El preview del Control Room y el Browser Source deben usar la misma escena y configuración.
 - El módulo de reglas debe llamarse `CUADERNO DE RESONANCIA`.
 - No mostrar `Unirse a la fila` ni exigir renovación periódica.
+
+## Compatibilidad y protección
+
+- Conservar catálogo e identificadores de cartas, reglas y relaciones de regalos, eventos LIVE, motor de IA/interpretación, TTS, comunicación en tiempo real, contratos IPC/endpoints y persistencia existentes.
+- La entrega de UI no implica que TikTok LIVE Studio haya sido probado directamente.
 
 ## Reglas de LIVE
 

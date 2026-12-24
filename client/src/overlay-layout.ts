@@ -4,13 +4,13 @@ type NumericLimit = { min: number; max: number };
 export type OverlayLayoutLimits = {
   x: NumericLimit; y: NumericLimit; width: NumericLimit; height: NumericLimit;
   opacity: NumericLimit; rotation: NumericLimit; scale: NumericLimit;
-  fontSize: NumericLimit; lineHeight: NumericLimit; animationSpeed: NumericLimit; backgroundOpacity: NumericLimit;
+  fontSize: NumericLimit; fontWeight: NumericLimit; letterSpacing: NumericLimit; lineHeight: NumericLimit; animationSpeed: NumericLimit; backgroundOpacity: NumericLimit;
 };
 export type OverlayLayoutItem = {
   label: string; visible: boolean; active: boolean; locked: boolean; critical: boolean;
   x: number; y: number; width: number; height: number; opacity: number; rotation: number; tone: number; scale: number;
   animationEnabled: boolean; animationSpeed: number; textAlign: "left" | "center" | "right";
-  verticalAlign: "top" | "center" | "bottom"; fontSize: number; lineHeight: number;
+  verticalAlign: "top" | "center" | "bottom"; fontSize: number; fontWeight: number; letterSpacing: number; lineHeight: number;
   fontFamily: "Inter" | "Georgia" | "system"; textColor: string;
   background: "transparent" | "panel" | "violet" | "cyan"; backgroundOpacity: number; limits: OverlayLayoutLimits;
 };
@@ -20,7 +20,7 @@ export const overlayLayoutStorageKey = "lirien-overlay-layout-v5";
 const commonLimits: OverlayLayoutLimits = {
   x: { min: 0, max: 94 }, y: { min: 0, max: 94 }, width: { min: 4, max: 95 }, height: { min: 2, max: 50 },
   opacity: { min: 0, max: 1 }, rotation: { min: -12, max: 12 }, scale: { min: 0.25, max: 2 },
-  fontSize: { min: 80, max: 240 }, lineHeight: { min: 0.9, max: 1.8 }, animationSpeed: { min: 0.25, max: 3 }, backgroundOpacity: { min: 0, max: 1 },
+  fontSize: { min: 80, max: 240 }, fontWeight: { min: 300, max: 900 }, letterSpacing: { min: -0.08, max: 0.3 }, lineHeight: { min: 0.9, max: 1.8 }, animationSpeed: { min: 0.25, max: 3 }, backgroundOpacity: { min: 0, max: 1 },
 };
 const limitsFor = (key: OverlayLayoutKey): OverlayLayoutLimits => {
   const limits = structuredClone(commonLimits);
@@ -36,7 +36,7 @@ const limitsFor = (key: OverlayLayoutKey): OverlayLayoutLimits => {
 };
 const item = (key: OverlayLayoutKey, label: string, x: number, y: number, width: number, height: number, options: Partial<OverlayLayoutItem> = {}): OverlayLayoutItem => ({
   label, visible: true, active: true, locked: false, critical: false, x, y, width, height, opacity: 1, rotation: 0, tone: 0, scale: 1,
-  animationEnabled: true, animationSpeed: 1, textAlign: "center", verticalAlign: "center", fontSize: 100, lineHeight: 1.35,
+  animationEnabled: true, animationSpeed: 1, textAlign: "center", verticalAlign: "center", fontSize: 100, fontWeight: 600, letterSpacing: 0, lineHeight: 1.35,
   fontFamily: "Inter", textColor: "#f7efff", background: "panel", backgroundOpacity: 0.9, limits: limitsFor(key), ...options,
 });
 export const defaultOverlayLayout: OverlayLayout = {
@@ -54,7 +54,7 @@ export const defaultOverlayLayout: OverlayLayout = {
 const clamp = (value: unknown, limits: NumericLimit, fallback: number) => { const numeric = Number(value); return Number.isFinite(numeric) ? Math.max(limits.min, Math.min(limits.max, numeric)) : fallback; };
 export function normalizeOverlayLayoutItem(key: OverlayLayoutKey, saved: unknown): OverlayLayoutItem {
   const base = defaultOverlayLayout[key]; const source = saved && typeof saved === "object" ? saved as Partial<OverlayLayoutItem> : {}; const limits = base.limits;
-  return { ...base, ...source, limits, x: clamp(source.x, limits.x, base.x), y: clamp(source.y, limits.y, base.y), width: clamp(source.width, limits.width, base.width), height: clamp(source.height, limits.height, base.height), opacity: clamp(source.opacity, limits.opacity, base.opacity), rotation: clamp(source.rotation, limits.rotation, base.rotation), scale: clamp(source.scale, limits.scale, base.scale), fontSize: clamp(source.fontSize, limits.fontSize, base.fontSize), lineHeight: clamp(source.lineHeight, limits.lineHeight, base.lineHeight), animationSpeed: clamp(source.animationSpeed, limits.animationSpeed, base.animationSpeed), backgroundOpacity: clamp(source.backgroundOpacity, limits.backgroundOpacity, base.backgroundOpacity), locked: base.critical ? true : source.locked ?? base.locked, critical: base.critical };
+  return { ...base, ...source, limits, x: clamp(source.x, limits.x, base.x), y: clamp(source.y, limits.y, base.y), width: clamp(source.width, limits.width, base.width), height: clamp(source.height, limits.height, base.height), opacity: clamp(source.opacity, limits.opacity, base.opacity), rotation: clamp(source.rotation, limits.rotation, base.rotation), scale: clamp(source.scale, limits.scale, base.scale), fontSize: clamp(source.fontSize, limits.fontSize, base.fontSize), fontWeight: clamp(source.fontWeight, limits.fontWeight, base.fontWeight), letterSpacing: clamp(source.letterSpacing, limits.letterSpacing, base.letterSpacing), lineHeight: clamp(source.lineHeight, limits.lineHeight, base.lineHeight), animationSpeed: clamp(source.animationSpeed, limits.animationSpeed, base.animationSpeed), backgroundOpacity: clamp(source.backgroundOpacity, limits.backgroundOpacity, base.backgroundOpacity), locked: base.critical ? true : source.locked ?? base.locked, critical: base.critical };
 }
 function migrateLegacy(record: Record<string, unknown>) {
   const migrated = { ...record };

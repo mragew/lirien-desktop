@@ -21,7 +21,7 @@ function Router() {
     <WouterRouter hook={useHashLocation}>
       <Switch>
         <Route path="/" component={Home} />
-        <Route path="/design-editor" component={OverlayEditor} />
+        <Route path="/design-editor" component={() => <OverlayEditor />} />
         <Route path="/404" component={NotFound} />
         <Route component={NotFound} />
       </Switch>

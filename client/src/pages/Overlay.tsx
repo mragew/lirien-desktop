@@ -3,7 +3,7 @@ import { Heart, Sparkles, Users } from "lucide-react";
 import { initialMaraOverlayState, type MaraOverlayState } from "../mara-state";
 import { oracleGiftRules, oracleIdentity } from "../oracle/OracleIdentity";
 import { publicAsset } from "../asset-url";
-import { readOverlayLayout, type OverlayLayout, type OverlayLayoutKey } from "../overlay-layout";
+import { mergeOverlayLayout, readOverlayLayout, type OverlayLayout, type OverlayLayoutKey } from "../overlay-layout";
 
 export type OverlayCardDefinition = { title: string; image: string; aliases: string[] };
 export const cardCatalog: OverlayCardDefinition[] = [
@@ -41,10 +41,16 @@ function useOverlayState(livePreview: boolean) {
 function useOverlayLayout(preview: boolean) {
   const [layout, setLayout] = useState<OverlayLayout>(readOverlayLayout);
   useEffect(() => {
-    if (preview) return;
     let active = true;
-    const refresh = async () => { try { const response = await fetch("/api/lirien/layout", { cache: "no-store" }); if (response.ok && active) setLayout(await response.json()); } catch { if (active) setLayout(readOverlayLayout()); } };
-    refresh(); const timer = window.setInterval(refresh, 1200); window.addEventListener("storage", refresh);
+    const refresh = async () => {
+      try {
+        const saved = preview ? await window.maraDesktop?.getOverlayLayout?.() : undefined;
+        if (saved && active) { setLayout(mergeOverlayLayout(saved)); return; }
+        const response = await fetch("/api/lirien/layout", { cache: "no-store" });
+        if (response.ok && active) setLayout(mergeOverlayLayout(await response.json()));
+      } catch { if (active) setLayout(readOverlayLayout()); }
+    };
+    refresh(); const timer = window.setInterval(refresh, preview ? 1200 : 1200); window.addEventListener("storage", refresh);
     return () => { active = false; window.clearInterval(timer); window.removeEventListener("storage", refresh); };
   }, [preview]);
   return layout;
@@ -53,7 +59,7 @@ function layoutStyle(item: OverlayLayout[OverlayLayoutKey]): CSSProperties {
   const alpha = Math.max(0, Math.min(1, item.backgroundOpacity ?? 0.9));
   const backgrounds: Record<string, string> = { transparent: "transparent", panel: `rgba(20, 10, 31, ${alpha})`, violet: `rgba(94, 45, 137, ${alpha})`, cyan: `rgba(24, 75, 91, ${alpha})` };
   const fontFamilies = { Inter: "Inter, ui-sans-serif, system-ui, sans-serif", Georgia: "Georgia, serif", system: "system-ui, sans-serif" };
-  return { left: `${item.x}%`, top: `${item.y}%`, width: `${item.width}%`, height: `${item.height}%`, opacity: item.visible ? item.opacity : 0, display: item.visible ? undefined : "none", transform: `${item.rotation ? `rotate(${item.rotation}deg)` : ""} scale(${item.scale ?? 1})`, filter: item.tone ? `hue-rotate(${item.tone}deg)` : undefined, animationPlayState: item.animationEnabled === false ? "paused" : "running", pointerEvents: item.active === false ? "none" : undefined, ["--overlay-speed" as string]: String(Math.max(0.25, Math.min(3, item.animationSpeed ?? 1))), textAlign: item.textAlign || "center", color: item.textColor || "#f7efff", fontFamily: fontFamilies[item.fontFamily || "Inter"], alignItems: item.verticalAlign === "top" ? "flex-start" : item.verticalAlign === "bottom" ? "flex-end" : "center", lineHeight: item.lineHeight || 1.35, background: backgrounds[item.background || "transparent"], ["--overlay-font-scale" as string]: String(Math.max(0.8, Math.min(2.4, (item.fontSize ?? 100) / 100))) } as CSSProperties;
+  return { left: `${item.x}%`, top: `${item.y}%`, width: `${item.width}%`, height: `${item.height}%`, opacity: item.visible ? item.opacity : 0, display: item.visible ? undefined : "none", transform: `${item.rotation ? `rotate(${item.rotation}deg)` : ""} scale(${item.scale ?? 1})`, filter: item.tone ? `hue-rotate(${item.tone}deg)` : undefined, animationPlayState: item.animationEnabled === false ? "paused" : "running", pointerEvents: item.active === false ? "none" : undefined, ["--overlay-speed" as string]: String(Math.max(0.25, Math.min(3, item.animationSpeed ?? 1))), ["--overlay-font-scale" as string]: String(Math.max(0.8, Math.min(2.4, (item.fontSize ?? 100) / 100))), textAlign: item.textAlign || "center", color: item.textColor || "#f7efff", fontFamily: fontFamilies[item.fontFamily || "Inter"], fontWeight: item.fontWeight ?? 600, letterSpacing: `${item.letterSpacing ?? 0}em`, alignItems: item.verticalAlign === "top" ? "flex-start" : item.verticalAlign === "bottom" ? "flex-end" : "center", lineHeight: item.lineHeight || 1.35, background: backgrounds[item.background || "transparent"] } as CSSProperties;
 }
 export function cardForName(name = "") { const normalized = name.toUpperCase(); return cardCatalog.find((card) => card.aliases.some((alias) => normalized.includes(alias))) || cardCatalog[0]; }
 export function cardForState(state: MaraOverlayState) { const key = `${state.cardNames?.[0] || ""} ${state.activeGift || ""} ${state.readingTitle || ""}`.toUpperCase(); const matched = cardForName(key); if (matched !== cardCatalog[0] || key.includes(cardCatalog[0].aliases[0])) return matched; return cardCatalog[Math.max(0, Number(state.timestamp || 0) / 1000 | 0) % cardCatalog.length]; }

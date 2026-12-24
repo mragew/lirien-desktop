@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { Check, Eye, EyeOff, Gauge, Lock, Maximize2, RotateCcw, Save, Sparkles, Undo2, Redo2, ZoomIn, ZoomOut } from "lucide-react";
 import Overlay from "./Overlay";
-import { initialMaraOverlayState } from "../mara-state";
+import { initialMaraOverlayState, type MaraOverlayState } from "../mara-state";
 import { defaultOverlayLayout, mergeOverlayLayout, type OverlayLayout, type OverlayLayoutItem, type OverlayLayoutKey, saveOverlayLayout } from "../overlay-layout";
 
 const keys: OverlayLayoutKey[] = ["brand", "hero", "question", "response", "cardOne", "cardTwo", "cardThree", "giftRules", "lastEvent", "queue"];
 const zoomPresets = [25, 50, 75, 100];
 function clone(layout: OverlayLayout) { return JSON.parse(JSON.stringify(layout)) as OverlayLayout; }
 
-export default function OverlayEditor() {
+export default function OverlayEditor({ embedded = false, stateOverride }: { embedded?: boolean; stateOverride?: MaraOverlayState }) {
   const [layout, setLayout] = useState<OverlayLayout>(clone(defaultOverlayLayout));
   const [history, setHistory] = useState<OverlayLayout[]>([]);
   const [future, setFuture] = useState<OverlayLayout[]>([]);
@@ -81,13 +81,13 @@ export default function OverlayEditor() {
     const drag = dragRef.current; if (!drag || drag.pointerId !== event.pointerId) return; setPan({ x: drag.panX + event.clientX - drag.x, y: drag.panY + event.clientY - drag.y });
   };
   const endPan = (event: PointerEvent<HTMLDivElement>) => { if (elementDragRef.current?.pointerId === event.pointerId) elementDragRef.current = null; if (dragRef.current?.pointerId === event.pointerId) { dragRef.current = null; event.currentTarget.releasePointerCapture?.(event.pointerId); } };
-  const editorState = useMemo(() => ({ ...initialMaraOverlayState, activeEvent: "EDITOR DEL OVERLAY", cards: 1, activeGift: "Rosita", readingTitle: "LA ESENCIA", readingText: "Los ajustes se aplican a la misma escena vertical que utilizará TikTok LIVE Studio.", timestamp: Date.now() }), []);
+  const editorState = stateOverride || initialMaraOverlayState;
   const fields = (["x", "y", "width", "height"] as const);
   const disabled = item.locked;
 
-  return <main className="overlay-editor-page">
+  return <main className={`overlay-editor-page ${embedded ? "overlay-editor-embedded" : ""}`}>
     <header className="editor-header"><div><span className="eyebrow">LIRIEN DESKTOP · 1.0.4</span><h1>Editor visual del overlay</h1><p>La composición de referencia aplicada a la misma escena 1080 × 1920 de Control Room, Browser Source y TikTok LIVE Studio.</p></div><div className="editor-header-status"><span className="editor-status-dot" /> {applied ? "CAMBIOS APLICADOS" : "CAMBIOS LOCALES"}</div></header>
-    <div className="editor-notice"><Sparkles size={15} /> Selecciona un elemento, ajusta sus propiedades y aplica el layout. La identidad AGEW MARK/LIRIEN y los elementos críticos permanecen protegidos.</div>
+    <div className="editor-notice"><Sparkles size={15} /> Selecciona un elemento, ajusta sus propiedades y aplica el layout. La identidad AGEW MARK/LIRIEN y los elementos críticos permanecen protegidos. {stateOverride ? "La escena refleja el estado actual del LIVE." : "La escena está en estado de espera."}</div>
     <div className="editor-layout">
       <aside className="editor-sidebar">
         <div className="editor-panel-title"><div><span className="eyebrow">EDITOR DEL OVERLAY</span><h2>Elementos</h2></div><Eye size={17} /></div>
@@ -104,6 +104,8 @@ export default function OverlayEditor() {
           <label><span>TIPOGRAFÍA <b>{item.fontFamily}</b></span><select disabled={disabled} value={item.fontFamily} onChange={(event) => update("fontFamily", event.target.value)}><option value="Inter">Inter tecnológica</option><option value="Georgia">Georgia editorial</option><option value="system">Sistema</option></select></label>
           <label><span>COLOR DEL TEXTO <b>{item.textColor}</b></span><input disabled={disabled} type="color" value={item.textColor} onChange={(event) => update("textColor", event.target.value)} /></label>
           <label><span>TAMAÑO DE TEXTO <b>{item.fontSize}%</b></span><input disabled={disabled} type="range" min={item.limits.fontSize.min} max={item.limits.fontSize.max} step="1" value={item.fontSize} onChange={(event) => update("fontSize", Number(event.target.value))} /></label>
+          <label><span>PESO / GROSOR <b>{item.fontWeight}</b></span><input disabled={disabled} type="range" min={item.limits.fontWeight.min} max={item.limits.fontWeight.max} step="100" value={item.fontWeight} onChange={(event) => update("fontWeight", Number(event.target.value))} /></label>
+          <label><span>ESPACIADO <b>{item.letterSpacing.toFixed(2)}em</b></span><input disabled={disabled} type="range" min={item.limits.letterSpacing.min} max={item.limits.letterSpacing.max} step="0.01" value={item.letterSpacing} onChange={(event) => update("letterSpacing", Number(event.target.value))} /></label>
           <label><span>INTERLINEADO <b>{item.lineHeight.toFixed(2)}</b></span><input disabled={disabled} type="range" min={item.limits.lineHeight.min} max={item.limits.lineHeight.max} step="0.05" value={item.lineHeight} onChange={(event) => update("lineHeight", Number(event.target.value))} /></label>
           <label><span>ESCALA <b>{Math.round((item.scale ?? 1) * 100)}%</b></span><input disabled={disabled} type="range" min={item.limits.scale.min} max={item.limits.scale.max} step="0.01" value={item.scale ?? 1} onChange={(event) => update("scale", Number(event.target.value))} /></label>
           <label><span>ROTACIÓN <b>{item.rotation}°</b></span><input disabled={disabled} type="range" min={item.limits.rotation.min} max={item.limits.rotation.max} step="1" value={item.rotation} onChange={(event) => update("rotation", Number(event.target.value))} /></label>

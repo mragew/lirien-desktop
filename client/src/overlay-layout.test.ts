@@ -39,10 +39,18 @@ describe("overlay layout", () => {
   });
 
   it("conserva propiedades visuales WYSIWYG nuevas al migrar un layout", () => {
-    const layout = mergeOverlayLayout({ response: { fontFamily: "Georgia", textColor: "#8ce8ff" } });
+    const layout = mergeOverlayLayout({ response: { fontFamily: "Georgia", textColor: "#8ce8ff", fontWeight: 800, letterSpacing: 0.12 } });
     expect(layout.response.fontFamily).toBe("Georgia");
     expect(layout.response.textColor).toBe("#8ce8ff");
+    expect(layout.response.fontWeight).toBe(800);
+    expect(layout.response.letterSpacing).toBe(0.12);
     expect(layout.cardOne.fontFamily).toBe("Inter");
     expect(layout.cardOne.textColor).toBe("#f7efff");
+  });
+
+  it("limita peso y espaciado para impedir tipografía ilegible", () => {
+    const item = normalizeOverlayLayoutItem("response", { fontWeight: 1200, letterSpacing: -1 });
+    expect(item.fontWeight).toBe(item.limits.fontWeight.max);
+    expect(item.letterSpacing).toBe(item.limits.letterSpacing.min);
   });
 });

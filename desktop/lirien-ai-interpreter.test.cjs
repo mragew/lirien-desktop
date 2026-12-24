@@ -55,6 +55,8 @@ test('Gemini oficial interpreta JSON estructurado sin exponer la API key en el p
   assert.equal(result.aiStatus, 'generated');
   assert.equal(result.fullText, 'Respuesta Gemini.');
   assert.match(request.url, /gemini-test/);
+  assert.doesNotMatch(request.url, /SECRET-KEY-DO-NOT-LEAK/);
+  assert.equal(request.options.headers['x-goog-api-key'], 'SECRET-KEY-DO-NOT-LEAK');
   assert.doesNotMatch(request.options.body, /SECRET-KEY-DO-NOT-LEAK/);
 });
 
@@ -102,6 +104,8 @@ test('conexión Gemini válida usa GET y valida el nombre del modelo sin filtrar
   assert.equal(result.result.displayName, 'Gemini Test');
   assert.equal(request.options.method, 'GET');
   assert.match(request.url, /models%2Fgemini-test|models\/gemini-test/);
+  assert.equal(request.options.headers['x-goog-api-key'], 'VALID-SECRET');
+  assert.doesNotMatch(request.url, /VALID-SECRET/);
   assert.doesNotMatch(JSON.stringify(result), /VALID-SECRET/);
 });
 

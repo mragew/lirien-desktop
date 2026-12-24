@@ -59,7 +59,7 @@ function createGeminiProvider(options = {}) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const response = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}?key=${encodeURIComponent(apiKey)}`, { method: 'GET', signal: controller.signal });
+        const response = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}`, { method: 'GET', headers: { 'x-goog-api-key': apiKey }, signal: controller.signal });
         if (!response.ok) throw new Error(`AI_HTTP_${response.status}`);
         const payload = await response.json();
         if (!payload?.name) throw new Error('AI_INVALID_MODEL_RESPONSE');
@@ -71,9 +71,9 @@ function createGeminiProvider(options = {}) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const response = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        const response = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: buildPrompt(input) }] }], generationConfig: { responseMimeType: 'application/json', responseSchema: GEMINI_SCHEMA, temperature: 0.45 } }),
           signal: controller.signal,
         });

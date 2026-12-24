@@ -1,8 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('maraDesktop', {
-  getStatus: () => ipcRenderer.invoke('mara:status'),
-  getSettings: () => ipcRenderer.invoke('mara:get-settings'),
+	getStatus: () => ipcRenderer.invoke('mara:status'),
+	getAiStatus: () => ipcRenderer.invoke('mara:ai-status'),
+	configureAi: (config) => ipcRenderer.invoke('mara:ai-configure', config),
+	resetAi: () => ipcRenderer.invoke('mara:ai-reset'),
+	getSettings: () => ipcRenderer.invoke('mara:get-settings'),
   setSettings: (settings) => ipcRenderer.invoke('mara:set-settings', settings),
   getMusicState: () => ipcRenderer.invoke('mara:music-state'),
   playMusic: () => ipcRenderer.invoke('mara:music-play'),

@@ -51,7 +51,37 @@ const defaultGiftConfig = {
 };
 let giftConfig = { ...defaultGiftConfig };
 let actionRules = normalizeActionRules(defaultActionRules);
-const aiInterpreter = process.env.LIRIEN_AI_ENDPOINT || process.env.LIRIEN_AI_API_KEY ? createAiInterpreter() : undefined;
+let aiInterpreter;
+let aiConfig = { provider: 'gemini', model: 'gemini-2.0-flash', configured: false, secureStorage: false, error: undefined };
+function aiConfigFile() { return path.join(app.getPath('userData'), 'lirien-ai-config.json'); }
+function aiStatus() { return { ...aiConfig, apiKey: undefined, apiKeyConfigured: Boolean(aiConfig.configured) }; }
+function loadAiConfig() {
+  aiConfig = { provider: 'gemini', model: 'gemini-2.0-flash', configured: false, secureStorage: Boolean(safeStorage?.isEncryptionAvailable?.()), error: undefined };
+  try {
+    const saved = JSON.parse(fs.readFileSync(aiConfigFile(), 'utf8'));
+    aiConfig.provider = saved.provider === 'gemini' ? 'gemini' : 'none';
+    aiConfig.model = String(saved.model || aiConfig.model);
+    if (saved.encryptedApiKey && aiConfig.secureStorage) {
+      const apiKey = safeStorage.decryptString(Buffer.from(saved.encryptedApiKey, 'base64'));
+      aiInterpreter = createAiInterpreter({ providerName: aiConfig.provider, model: aiConfig.model, apiKey });
+      aiConfig.configured = true;
+    }
+  } catch (error) { if (error?.code !== 'ENOENT') aiConfig.error = 'No se pudo leer la configuración segura de IA.'; }
+  if (!aiInterpreter) aiInterpreter = createAiInterpreter({ providerName: 'gemini', model: aiConfig.model });
+}
+function saveAiConfig(input = {}) {
+  if (!safeStorage?.isEncryptionAvailable?.()) { aiConfig = { ...aiConfig, secureStorage: false, configured: false, error: 'El almacenamiento seguro de Electron no está disponible; no se guardó la API key.' }; return { ok: false, status: aiStatus(), error: aiConfig.error }; }
+  const apiKey = String(input.apiKey || '').trim();
+  if (!apiKey) return { ok: false, status: aiStatus(), error: 'La API key de Gemini es obligatoria.' };
+  const model = String(input.model || aiConfig.model || 'gemini-2.0-flash').trim();
+  const payload = { provider: 'gemini', model, encryptedApiKey: safeStorage.encryptString(apiKey).toString('base64') };
+  fs.mkdirSync(path.dirname(aiConfigFile()), { recursive: true });
+  fs.writeFileSync(aiConfigFile(), JSON.stringify(payload, null, 2), { mode: 0o600 });
+  aiInterpreter = createAiInterpreter({ providerName: 'gemini', model, apiKey });
+  aiConfig = { provider: 'gemini', model, configured: true, secureStorage: true, error: undefined };
+  return { ok: true, status: aiStatus() };
+}
+function clearAiConfig() { try { fs.rmSync(aiConfigFile(), { force: true }); } catch {} aiInterpreter = createAiInterpreter({ providerName: 'gemini', model: aiConfig.model }); aiConfig = { ...aiConfig, configured: false, error: undefined }; return { ok: true, status: aiStatus() }; }
 function normalizeGiftRule(rule = {}) {
   return {
     action: String(rule.action || 'LECTURA LIRIEN'),
@@ -447,8 +477,11 @@ else {
     if (win.isMinimized()) win.restore();
     win.focus();
   });
-  app.whenReady().then(async () => { loadRuntimeSettings(); loadGiftConfig(); loadActionRules(); loadOverlayLayout(); music = createMusicController(runtimeSettings, (state) => { runtimeSettings = normalizeRuntimeSettings({ ...runtimeSettings, ...state, musicPlaying: state.musicPlaying }); emitUi('musicState', state); }); experienceEngine = createExperienceEngine({ cards: oracleCards, actions: actionRules, createAdvancedReading: createMaraOracleRuntime(oracleCards), interpretReading: aiInterpreter, getSettings: () => ({ durationMs: runtimeSettings.responseDuration * 1000, socialCooldownSec: runtimeSettings.eventCooldown, socialInviteRate: runtimeSettings.socialInviteRate, autoResponse: runtimeSettings.autoResponse, fanClubEnabled: runtimeSettings.fanClubEnabled, animationIntensity: runtimeSettings.animationIntensity, cardIntervalMs: runtimeSettings.cardIntervalMs, readingRecoveryMs: runtimeSettings.readingRecoveryMs }), onReading: applyExperienceReading, onReadingEnd: finishExperienceReading, onSocialResponse: applySocialResponse, speak: (text, speechOptions = {}) => { if (speechOptions.enabled === false || runtimeSettings.voice === 'silent') return undefined; music?.setDucked(true); emitUi('ttsStart', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); return tts.speak(text, { voice: runtimeSettings.voice, language: 'es', speed: runtimeSettings.ttsSpeed, volume: runtimeSettings.ttsVolume }).finally(() => { music?.setDucked(false); emitUi('ttsEnd', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); }); } }); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
-  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: tts.status().available, tts: tts.status(), overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), verticalWindowSize: { width: 360, height: 640 }, outputResolution: '1080x1920', outputAspectRatio: '9:16', tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: tiktokAuth?.status?.() }));
+  app.whenReady().then(async () => { loadRuntimeSettings(); loadAiConfig(); loadGiftConfig(); loadActionRules(); loadOverlayLayout(); music = createMusicController(runtimeSettings, (state) => { runtimeSettings = normalizeRuntimeSettings({ ...runtimeSettings, ...state, musicPlaying: state.musicPlaying }); emitUi('musicState', state); }); experienceEngine = createExperienceEngine({ cards: oracleCards, actions: actionRules, createAdvancedReading: createMaraOracleRuntime(oracleCards), interpretReading: aiInterpreter, getSettings: () => ({ durationMs: runtimeSettings.responseDuration * 1000, socialCooldownSec: runtimeSettings.eventCooldown, socialInviteRate: runtimeSettings.socialInviteRate, autoResponse: runtimeSettings.autoResponse, fanClubEnabled: runtimeSettings.fanClubEnabled, animationIntensity: runtimeSettings.animationIntensity, cardIntervalMs: runtimeSettings.cardIntervalMs, readingRecoveryMs: runtimeSettings.readingRecoveryMs }), onReading: applyExperienceReading, onReadingEnd: finishExperienceReading, onSocialResponse: applySocialResponse, speak: (text, speechOptions = {}) => { if (speechOptions.enabled === false || runtimeSettings.voice === 'silent') return undefined; music?.setDucked(true); emitUi('ttsStart', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); return tts.speak(text, { voice: runtimeSettings.voice, language: 'es', speed: runtimeSettings.ttsSpeed, volume: runtimeSettings.ttsVolume }).finally(() => { music?.setDucked(false); emitUi('ttsEnd', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); }); } }); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
+  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: tts.status().available, tts: tts.status(), overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, ai: aiStatus(), serverState, presetState, verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), verticalWindowSize: { width: 360, height: 640 }, outputResolution: '1080x1920', outputAspectRatio: '9:16', tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: tiktokAuth?.status?.() }));
+  ipcMain.handle('mara:ai-status', () => aiStatus());
+  ipcMain.handle('mara:ai-configure', (_event, input) => saveAiConfig(input || {}));
+  ipcMain.handle('mara:ai-reset', () => clearAiConfig());
   ipcMain.handle('mara:get-settings', () => runtimeSettings);
   ipcMain.handle('mara:set-settings', (_event, settings) => { const next = saveRuntimeSettings(settings || {}); music?.setSettings(next); return { ok: true, settings: runtimeSettings }; });
   ipcMain.handle('mara:music-state', () => music?.getState() || normalizeMusicSettings(runtimeSettings));
@@ -458,8 +491,8 @@ else {
   ipcMain.handle('mara:music-stop', () => music?.stop() || normalizeMusicSettings(runtimeSettings));
   ipcMain.handle('mara:music-settings', (_event, settings) => { const next = music?.setSettings(settings || {}) || normalizeMusicSettings({ ...runtimeSettings, ...(settings || {}) }); saveRuntimeSettings({ ...runtimeSettings, ...next }); return next; });
   ipcMain.handle('mara:test-tts', async () => { if (runtimeSettings.voice === 'silent') return { ok: false, error: 'El modo de voz está configurado como silencioso.' }; music?.setDucked(true); emitUi('ttsStart', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); try { return await tts.speak('Esta es una prueba de voz de LIRIEN.', { voice: runtimeSettings.voice, language: 'es', speed: runtimeSettings.ttsSpeed, volume: runtimeSettings.ttsVolume }); } finally { music?.setDucked(false); emitUi('ttsEnd', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); } });
-  ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
-  ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
+  ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, ai: aiStatus(), serverState, presetState, preset: SESSION_PRESET }; });
+  ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, ai: aiStatus(), serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:open-vertical-window', async () => { const ok = await startOverlayServer(); return { ok: ok && openVerticalWindow(), verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), outputResolution: '1080x1920', outputAspectRatio: '9:16' }; });
   ipcMain.handle('mara:close-vertical-window', () => ({ ok: closeVerticalWindow(), verticalWindowOpen: false }));
   ipcMain.handle('mara:connect-live', async (_event, username) => { try { return await connectLive(username); } catch (error) { const message = error?.message || 'No se pudo conectar al LIVE.'; emitUi('connectionError', { message, reason: isOfflineError(error) ? 'offline' : 'error' }); return { connected: false, error: message }; } });

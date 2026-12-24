@@ -22,7 +22,9 @@ declare global {
     connectionMode?: "server" | "browser" | "socket" | "fallback";
     followerCount?: number;
     tiktokAuth?: MaraTikTokAuthStatus;
+    ai?: MaraAiStatus;
   }
+  interface MaraAiStatus { provider: "gemini" | "none" | "endpoint" | "injected"; model: string; configured: boolean; apiKeyConfigured?: boolean; secureStorage: boolean; error?: string; }
   interface MaraTikTokAuthStatus { configured: boolean; connected: boolean; pending?: boolean; state?: "unconfigured" | "ready" | "awaitingAuthorization" | "authorized"; username?: string; openId?: string; scope?: string; expiresAt?: number; refreshExpiresAt?: number; callbackUrl?: string; }
   interface MaraLiveEvent { type: string; data?: Record<string, unknown>; username?: string; timestamp: number; }
   interface MaraActionRule { id: string; name: string; type: string; enabled: boolean; giftId?: string; giftName?: string; cards: number; responseMode: "brief" | "extended" | "deep"; questionMode: "base" | "random"; priority: "null" | "low" | "medium" | "high" | "immediate"; queueMove: number; cooldownSec: number; animation: string; tts: boolean; immediate: boolean; threshold: number; }
@@ -32,6 +34,9 @@ declare global {
     __MANUS_CONFIG__?: { projectId: string; oauthPortalUrl: string; apiUrl: string; apiBrowserKey: string };
     maraDesktop?: {
       getStatus?: () => Promise<MaraDesktopStatus>;
+      getAiStatus?: () => Promise<MaraAiStatus>;
+      configureAi?: (config: { apiKey: string; model?: string }) => Promise<{ ok: boolean; status: MaraAiStatus; error?: string }>;
+      resetAi?: () => Promise<{ ok: boolean; status: MaraAiStatus }>;
       getSettings?: () => Promise<LirienRuntimeSettings>;
       setSettings?: (settings: LirienRuntimeSettings) => Promise<{ ok: boolean; settings: LirienRuntimeSettings }>;
       getMusicState?: () => Promise<LirienMusicState>;

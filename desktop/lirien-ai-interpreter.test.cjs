@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createAiInterpreter } = require('./lirien-ai-interpreter.cjs');
+const { createAiInterpreter, createAiProvider } = require('./lirien-ai-interpreter.cjs');
 const { createExperienceEngine } = require('./lirien-experience.cjs');
 
 const cards = [{ name: 'Carta Uno', centralMeaning: 'claridad', baseAdvice: 'observa el siguiente paso' }];
@@ -42,4 +42,39 @@ test('proveedor IA lento termina en fallback acotado por timeout', async () => {
   assert.equal(result.aiStatus, 'fallback');
   assert.equal(result.fullText, 'respuesta local');
   assert.ok(Date.now() - started < 70);
+});
+
+test('Gemini oficial interpreta JSON estructurado sin exponer la API key en el payload', async () => {
+  let request;
+  const provider = createAiProvider({ providerName: 'gemini', apiKey: 'SECRET-KEY-DO-NOT-LEAK', model: 'gemini-test', fetchImpl: async (url, options) => {
+    request = { url, options };
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ fullText: 'Respuesta Gemini.', overlayText: 'Respuesta Gemini.', shortText: 'Respuesta Gemini.', advice: 'Actúa con claridad.' }) }] } }] }) };
+  } });
+  const result = await createAiInterpreter({ provider, timeoutMs: 100 })({ job: { user: '@ana', question: '¿Qué observo?' }, reading: { cards: [{ name: 'El Origen', centralMeaning: 'raíz' }] }, fallback: { fullText: 'local' } });
+  assert.equal(result.aiSource, 'gemini');
+  assert.equal(result.aiStatus, 'generated');
+  assert.equal(result.fullText, 'Respuesta Gemini.');
+  assert.match(request.url, /gemini-test/);
+  assert.doesNotMatch(request.options.body, /SECRET-KEY-DO-NOT-LEAK/);
+});
+
+test('fallback marca exactamente fallback y conserva la respuesta local', async () => {
+  const result = await createAiInterpreter({ provider: async () => { throw new Error('offline'); }, timeoutMs: 30 })({ fallback: { fullText: 'Respuesta determinista', overlayText: 'Carta local' } });
+  assert.equal(result.aiSource, 'fallback');
+  assert.equal(result.aiStatus, 'fallback');
+  assert.equal(result.fullText, 'Respuesta determinista');
+});
+
+test('cada lectura queda aislada por readingId y la IA no puede cambiar cartas ni dominio', async () => {
+  const readings = [];
+  const interpret = createAiInterpreter({ provider: async () => ({ fullText: 'Texto enriquecido.', overlayText: 'Texto enriquecido.', shortText: 'Texto enriquecido.', advice: 'Consejo.' }), timeoutMs: 100 });
+  const engine = createExperienceEngine({ cards: [{ name: 'Carta A', centralMeaning: 'A', baseAdvice: 'Consejo A' }, { name: 'Carta B', centralMeaning: 'B', baseAdvice: 'Consejo B' }], durationMs: 0, interpretReading: interpret, onReading: (reading) => readings.push(reading) });
+  engine.handle({ type: 'follow', user: '@uno', eventId: 'evt-uno' });
+  engine.handle({ type: 'follow', user: '@dos', eventId: 'evt-dos' });
+  await wait(30);
+  assert.equal(readings.length, 2);
+  assert.notEqual(readings[0].readingId, readings[1].readingId);
+  assert.equal(readings[0].domain, 'oracle');
+  assert.equal(readings[0].cards.length, 1);
+  assert.ok(readings[0].response.cardSegments.length >= 1);
 });

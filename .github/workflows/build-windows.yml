@@ -29,20 +29,15 @@ jobs:
         run: pnpm build:static
       - name: Package Windows installer
         run: pnpm exec electron-builder --win nsis --x64 --config electron-builder.yml --publish never
-      - name: Create downloadable ZIP
-        shell: pwsh
-        run: Compress-Archive -Path release/LIRIEN-Setup-1.0.4.exe -DestinationPath release/lirien-desktop-windows.zip -Force
       - name: Calculate SHA-256
         shell: pwsh
         run: |
           $hashes = @(
             (Get-FileHash release/LIRIEN-Setup-1.0.4.exe -Algorithm SHA256).Hash + "  LIRIEN-Setup-1.0.4.exe"
-            (Get-FileHash release/lirien-desktop-windows.zip -Algorithm SHA256).Hash + "  lirien-desktop-windows.zip"
           )
           $hashes | Tee-Object -FilePath release/SHA256SUMS.txt
           $sizes = @(
             "LIRIEN-Setup-1.0.4.exe  $((Get-Item release/LIRIEN-Setup-1.0.4.exe).Length) bytes"
-            "lirien-desktop-windows.zip  $((Get-Item release/lirien-desktop-windows.zip).Length) bytes"
           )
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("### Artefactos`n`n" + (($sizes + "" + $hashes) -join "`n"))
       - name: Upload installer artifacts
@@ -51,6 +46,5 @@ jobs:
           name: lirien-desktop-windows
           path: |
             release/LIRIEN-Setup-1.0.4.exe
-            release/lirien-desktop-windows.zip
             release/SHA256SUMS.txt
           if-no-files-found: error

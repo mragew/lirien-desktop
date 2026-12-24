@@ -35,8 +35,12 @@ jobs:
       - name: Calculate SHA-256
         shell: pwsh
         run: |
-          Get-FileHash release/LIRIEN-Setup-1.0.4.exe -Algorithm SHA256 | Format-List | Out-File release/SHA256SUMS.txt
-          Get-FileHash release/lirien-desktop-windows.zip -Algorithm SHA256 | Format-List | Out-File release/SHA256SUMS.txt -Append
+          $hashes = @(
+            (Get-FileHash release/LIRIEN-Setup-1.0.4.exe -Algorithm SHA256).Hash + "  LIRIEN-Setup-1.0.4.exe"
+            (Get-FileHash release/lirien-desktop-windows.zip -Algorithm SHA256).Hash + "  lirien-desktop-windows.zip"
+          )
+          $hashes | Tee-Object -FilePath release/SHA256SUMS.txt
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("### SHA-256`n`n" + ($hashes -join "`n"))
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
         with:

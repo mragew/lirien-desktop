@@ -32,6 +32,11 @@ jobs:
       - name: Create downloadable ZIP
         shell: pwsh
         run: Compress-Archive -Path release/LIRIEN-Setup-1.0.4.exe -DestinationPath release/lirien-desktop-windows.zip -Force
+      - name: Calculate SHA-256
+        shell: pwsh
+        run: |
+          Get-FileHash release/LIRIEN-Setup-1.0.4.exe -Algorithm SHA256 | Format-List | Out-File release/SHA256SUMS.txt
+          Get-FileHash release/lirien-desktop-windows.zip -Algorithm SHA256 | Format-List | Out-File release/SHA256SUMS.txt -Append
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -39,4 +44,5 @@ jobs:
           path: |
             release/LIRIEN-Setup-1.0.4.exe
             release/lirien-desktop-windows.zip
+            release/SHA256SUMS.txt
           if-no-files-found: error

@@ -4,7 +4,7 @@ import Overlay from "./Overlay";
 import { initialMaraOverlayState } from "../mara-state";
 import { defaultOverlayLayout, mergeOverlayLayout, type OverlayLayout, type OverlayLayoutItem, type OverlayLayoutKey, saveOverlayLayout } from "../overlay-layout";
 
-const keys: OverlayLayoutKey[] = ["brand", "hero", "question", "card", "response", "ticker", "fanTicker", "footer"];
+const keys: OverlayLayoutKey[] = ["brand", "hero", "question", "response", "cardOne", "cardTwo", "cardThree", "giftRules", "lastEvent", "queue"];
 const zoomPresets = [25, 50, 75, 100];
 function clone(layout: OverlayLayout) { return JSON.parse(JSON.stringify(layout)) as OverlayLayout; }
 
@@ -18,6 +18,7 @@ export default function OverlayEditor() {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ pointerId: number; x: number; y: number; panX: number; panY: number } | null>(null);
+  const elementDragRef = useRef<{ pointerId: number; key: OverlayLayoutKey; x: number; y: number; left: number; top: number; width: number; height: number } | null>(null);
   const item = layout[selected];
 
   useEffect(() => { window.maraDesktop?.getOverlayLayout?.().then((saved) => { if (saved) setLayout(mergeOverlayLayout(saved)); }); }, []);
@@ -54,14 +55,36 @@ export default function OverlayEditor() {
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
   };
-  const movePan = (event: PointerEvent<HTMLDivElement>) => { const drag = dragRef.current; if (!drag || drag.pointerId !== event.pointerId) return; setPan({ x: drag.panX + event.clientX - drag.x, y: drag.panY + event.clientY - drag.y }); };
-  const endPan = (event: PointerEvent<HTMLDivElement>) => { if (dragRef.current?.pointerId === event.pointerId) { dragRef.current = null; event.currentTarget.releasePointerCapture?.(event.pointerId); } };
+  const startElementDrag = (event: PointerEvent, key: OverlayLayoutKey) => {
+    const target = event.currentTarget as HTMLElement;
+    if (event.button !== 0 || layout[key].locked) return;
+    const rect = target.getBoundingClientRect();
+    elementDragRef.current = { pointerId: event.pointerId, key, x: event.clientX, y: event.clientY, left: layout[key].x, top: layout[key].y, width: rect.width, height: rect.height };
+    target.setPointerCapture?.(event.pointerId);
+    setSelected(key);
+    event.stopPropagation();
+  };
+  const movePan = (event: PointerEvent<HTMLDivElement>) => {
+    const elementDrag = elementDragRef.current;
+    if (elementDrag && elementDrag.pointerId === event.pointerId) {
+      const frame = event.currentTarget.querySelector<HTMLElement>(".editor-preview-frame");
+      if (!frame) return;
+      const frameRect = frame.getBoundingClientRect();
+      const dx = (event.clientX - elementDrag.x) / frameRect.width * 100;
+      const dy = (event.clientY - elementDrag.y) / frameRect.height * 100;
+      setLayout((previous) => ({ ...previous, [elementDrag.key]: { ...previous[elementDrag.key], x: Math.max(previous[elementDrag.key].limits.x.min, Math.min(previous[elementDrag.key].limits.x.max, elementDrag.left + dx)), y: Math.max(previous[elementDrag.key].limits.y.min, Math.min(previous[elementDrag.key].limits.y.max, elementDrag.top + dy)) } }));
+      setApplied(false);
+      return;
+    }
+    const drag = dragRef.current; if (!drag || drag.pointerId !== event.pointerId) return; setPan({ x: drag.panX + event.clientX - drag.x, y: drag.panY + event.clientY - drag.y });
+  };
+  const endPan = (event: PointerEvent<HTMLDivElement>) => { if (elementDragRef.current?.pointerId === event.pointerId) elementDragRef.current = null; if (dragRef.current?.pointerId === event.pointerId) { dragRef.current = null; event.currentTarget.releasePointerCapture?.(event.pointerId); } };
   const editorState = useMemo(() => ({ ...initialMaraOverlayState, activeEvent: "EDITOR DEL OVERLAY", cards: 1, activeGift: "Rosita", readingTitle: "LA ESENCIA", readingText: "Los ajustes se aplican a la misma escena vertical que utilizará TikTok LIVE Studio.", timestamp: Date.now() }), []);
   const fields = (["x", "y", "width", "height"] as const);
   const disabled = item.locked;
 
   return <main className="overlay-editor-page">
-    <header className="editor-header"><div><span className="eyebrow">LIRIEN DESKTOP · 1.0.4</span><h1>Editor visual del overlay</h1><p>La misma escena vertical que utilizarán Control Room, Browser Source y TikTok LIVE Studio.</p></div><div className="editor-header-status"><span className="editor-status-dot" /> {applied ? "CAMBIOS APLICADOS" : "CAMBIOS LOCALES"}</div></header>
+    <header className="editor-header"><div><span className="eyebrow">LIRIEN DESKTOP · 1.0.4</span><h1>Editor visual del overlay</h1><p>La composición de referencia aplicada a la misma escena 1080 × 1920 de Control Room, Browser Source y TikTok LIVE Studio.</p></div><div className="editor-header-status"><span className="editor-status-dot" /> {applied ? "CAMBIOS APLICADOS" : "CAMBIOS LOCALES"}</div></header>
     <div className="editor-notice"><Sparkles size={15} /> Selecciona un elemento, ajusta sus propiedades y aplica el layout. La identidad AGEW MARK/LIRIEN y los elementos críticos permanecen protegidos.</div>
     <div className="editor-layout">
       <aside className="editor-sidebar">
@@ -90,8 +113,8 @@ export default function OverlayEditor() {
         <div className="editor-actions"><button onClick={undo} disabled={!history.length}><Undo2 size={14} /> DESHACER</button><button onClick={redo} disabled={!future.length}><Redo2 size={14} /> REHACER</button></div>
         <button className="editor-apply" onClick={apply}>{applied ? <Check size={15} /> : <Save size={15} />} {applied ? "CAMBIOS APLICADOS" : "APLICAR CAMBIOS"}</button><a className="editor-back" href="#/">← Volver al centro de control</a>
       </aside>
-      <section className="editor-canvas"><div className="editor-canvas-toolbar"><div><span className="eyebrow">VISTA PREVIA REAL COMPARTIDA</span><h2>Escenario vertical · 1080 × 1920</h2></div><div className="editor-zoom-controls"><button onClick={() => setZoom((value) => Math.max(25, value - 5))} title="Alejar"><ZoomOut size={14} /></button><b>{zoom}%</b><button onClick={() => setZoom((value) => Math.min(100, value + 5))} title="Acercar"><ZoomIn size={14} /></button>{zoomPresets.map((preset) => <button key={preset} className={zoom === preset ? "active" : ""} onClick={() => setZoom(preset)}>{preset}%</button>)}<button onClick={fitToScreen} title="Ajustar a pantalla"><Maximize2 size={14} /> AJUSTAR</button><button onClick={center}>CENTRAR</button><button onClick={restoreView} title="Restaurar vista"><RotateCcw size={14} /> RESTAURAR</button></div></div><div ref={viewportRef} className="editor-preview-viewport" onWheel={handleWheel} onPointerDown={startPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan} title="Usa la rueda para acercar. Mantén clic izquierdo y arrastra para mover la mesa de trabajo"><div className="editor-preview-frame" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom / 100})` }}><Overlay preview stateOverride={editorState} layout={layout} onSelectElement={setSelected} selectedElement={selected} /></div></div></section>
-      <aside className="editor-inspector"><span className="eyebrow">GUÍA DE PRODUCCIÓN</span><h2>Diseño controlable</h2><p>Esta mesa es la escena real compartida. El zoom solo cambia la vista del editor; la salida conserva 1080 × 1920 y 9:16.</p><div className="editor-guide-step"><b>01</b><span>Selecciona logo, holograma, pregunta, carta, respuesta o ticker.</span></div><div className="editor-guide-step"><b>02</b><span>Ajusta posición, tamaño, alineación, tipografía, fondo y animación.</span></div><div className="editor-guide-step"><b>03</b><span>Usa 25%, 50%, 75%, 100% o Ajustar para revisar la legibilidad.</span></div><div className="editor-guide-step"><b>04</b><span>Arrastra el fondo de la mesa para mover la vista sin alterar el layout.</span></div><div className="editor-safe-note"><Lock size={14} /><span>AGEW MARK, LIRIEN, el holograma oficial y la proporción 9:16 permanecen protegidos.</span></div></aside>
+      <section className="editor-canvas"><div className="editor-canvas-toolbar"><div><span className="eyebrow">VISTA PREVIA REAL COMPARTIDA</span><h2>Escenario vertical · 1080 × 1920</h2></div><div className="editor-zoom-controls"><button onClick={() => setZoom((value) => Math.max(25, value - 5))} title="Alejar"><ZoomOut size={14} /></button><b>{zoom}%</b><button onClick={() => setZoom((value) => Math.min(100, value + 5))} title="Acercar"><ZoomIn size={14} /></button>{zoomPresets.map((preset) => <button key={preset} className={zoom === preset ? "active" : ""} onClick={() => setZoom(preset)}>{preset}%</button>)}<button onClick={fitToScreen} title="Ajustar a pantalla"><Maximize2 size={14} /> AJUSTAR</button><button onClick={center}>CENTRAR</button><button onClick={restoreView} title="Restaurar vista"><RotateCcw size={14} /> RESTAURAR</button></div></div><div ref={viewportRef} className="editor-preview-viewport" onWheel={handleWheel} onPointerDown={startPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan} title="Arrastra un elemento para moverlo. Arrastra el fondo para mover la mesa. Usa la rueda para acercar"><div className="editor-preview-frame" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom / 100})` }}><Overlay preview stateOverride={editorState} layout={layout} onSelectElement={setSelected} onElementPointerDown={startElementDrag} selectedElement={selected} /></div></div></section>
+      <aside className="editor-inspector"><span className="eyebrow">GUÍA DE PRODUCCIÓN</span><h2>Composición LIRIEN</h2><p>La mesa es la escena real compartida. El holograma permanece limpio; la información vive en pregunta, respuesta, cartas, reglas y barras inferiores.</p><div className="editor-guide-step"><b>01</b><span>Encabezado y holograma protegido, sin textos dentro de la imagen holográfica.</span></div><div className="editor-guide-step"><b>02</b><span>Usuario/pregunta y respuesta a la derecha; tres slots de cartas en la fila central.</span></div><div className="editor-guide-step"><b>03</b><span>Reglas de regalos y actividad inferior se editan como bloques independientes.</span></div><div className="editor-guide-step"><b>04</b><span>El zoom solo cambia la vista del editor; la salida conserva 1080 × 1920 y 9:16.</span></div><div className="editor-safe-note"><Lock size={14} /><span>AGEW MARK, LIRIEN, el holograma oficial y la proporción 9:16 permanecen protegidos.</span></div></aside>
     </div>
   </main>;
 }

@@ -105,26 +105,29 @@ function normalizeRuntimeSettings(settings = {}) {
 function loadRuntimeSettings() { try { runtimeSettings = normalizeRuntimeSettings(JSON.parse(fs.readFileSync(runtimeSettingsFile(), 'utf8'))); } catch { runtimeSettings = normalizeRuntimeSettings(defaultRuntimeSettings); } }
 function saveRuntimeSettings(next) { runtimeSettings = normalizeRuntimeSettings(next); try { fs.mkdirSync(path.dirname(runtimeSettingsFile()), { recursive: true }); fs.writeFileSync(runtimeSettingsFile(), JSON.stringify(runtimeSettings, null, 2)); } catch {} return runtimeSettings; }
 const defaultOverlayLayout = {
-  brand: { label: 'Logo y encabezado', visible: true, active: true, locked: true, critical: true, x: 5, y: 2, width: 90, height: 8, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 105, lineHeight: 1.1, background: 'panel', backgroundOpacity: .9 },
-  hero: { label: 'Holograma de LIRIEN', visible: true, active: true, locked: true, critical: true, x: 5, y: 9, width: 90, height: 45, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 100, lineHeight: 1.35, background: 'transparent', backgroundOpacity: .9 },
-  question: { label: 'Pregunta', visible: true, active: true, locked: false, critical: false, x: 54, y: 29, width: 41, height: 6, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 115, lineHeight: 1.15, background: 'panel', backgroundOpacity: .9 },
-  card: { label: 'Carta', visible: true, active: true, locked: false, critical: false, x: 68, y: 36, width: 22, height: 16, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 115, lineHeight: 1.1, background: 'panel', backgroundOpacity: .9 },
-  response: { label: 'Respuesta', visible: true, active: true, locked: false, critical: false, x: 54, y: 53, width: 42, height: 15, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 125, lineHeight: 1.4, background: 'panel', backgroundOpacity: .9 },
-  ticker: { label: 'Ticker de eventos', visible: true, active: true, locked: false, critical: false, x: 5, y: 36.5, width: 90, height: 3.2, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 105, lineHeight: 1.1, background: 'panel', backgroundOpacity: .9 },
-  fanTicker: { label: 'Ticker Fan Club', visible: true, active: true, locked: false, critical: false, x: 5, y: 40, width: 90, height: 3.2, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 105, lineHeight: 1.1, background: 'panel', backgroundOpacity: .9 },
-  footer: { label: 'Cuaderno y fila', visible: true, active: true, locked: false, critical: false, x: 54, y: 70, width: 42, height: 20, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 105, lineHeight: 1.25, background: 'panel', backgroundOpacity: .9 },
+  brand: { label: 'Título y logo', visible: true, active: true, locked: true, critical: true, x: 3, y: 3, width: 94, height: 8, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 115, lineHeight: 1.1, background: 'panel', backgroundOpacity: .9 },
+  hero: { label: 'Holograma sin textos', visible: true, active: true, locked: true, critical: true, x: 5, y: 12, width: 43, height: 29, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 100, lineHeight: 1.35, background: 'transparent', backgroundOpacity: .9 },
+  question: { label: 'Usuario y pregunta', visible: true, active: true, locked: false, critical: false, x: 51, y: 12, width: 44, height: 12, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 125, lineHeight: 1.15, background: 'panel', backgroundOpacity: .9 },
+  response: { label: 'Respuesta LIRIEN / IA', visible: true, active: true, locked: false, critical: false, x: 51, y: 26, width: 44, height: 15, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 125, lineHeight: 1.35, background: 'panel', backgroundOpacity: .9 },
+  cardOne: { label: 'Carta 1', visible: true, active: true, locked: false, critical: false, x: 8, y: 43, width: 25, height: 22, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 110, lineHeight: 1.1, background: 'panel', backgroundOpacity: .9 },
+  cardTwo: { label: 'Carta 2', visible: true, active: true, locked: false, critical: false, x: 37, y: 43, width: 25, height: 22, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 110, lineHeight: 1.1, background: 'panel', backgroundOpacity: .9 },
+  cardThree: { label: 'Carta 3', visible: true, active: true, locked: false, critical: false, x: 66, y: 43, width: 25, height: 22, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 110, lineHeight: 1.1, background: 'panel', backgroundOpacity: .9 },
+  giftRules: { label: 'Reglas de regalos', visible: true, active: true, locked: false, critical: false, x: 52, y: 67, width: 40, height: 10, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 100, lineHeight: 1.25, background: 'panel', backgroundOpacity: .9 },
+  lastEvent: { label: 'Último seguidor / regalo', visible: true, active: true, locked: false, critical: false, x: 3, y: 81, width: 94, height: 5, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 110, lineHeight: 1.1, background: 'panel', backgroundOpacity: .9 },
+  queue: { label: 'Próximas consultas', visible: true, active: true, locked: false, critical: false, x: 3, y: 87, width: 94, height: 9, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 105, lineHeight: 1.2, background: 'panel', backgroundOpacity: .9 },
 };
 let overlayLayout = { ...defaultOverlayLayout };
 function overlayLayoutFile() { return path.join(app.getPath('userData'), 'lirien-overlay-layout.json'); }
 function overlayLayoutLimits(key) {
   const limits = { x: { min: 0, max: 94 }, y: { min: 0, max: 94 }, width: { min: 4, max: 95 }, height: { min: 2, max: 50 }, opacity: { min: 0, max: 1 }, rotation: { min: -12, max: 12 }, scale: { min: .25, max: 2 }, fontSize: { min: 70, max: 220 }, lineHeight: { min: .9, max: 1.8 }, animationSpeed: { min: .25, max: 3 }, backgroundOpacity: { min: 0, max: 1 } };
   if (key === 'brand') { limits.width = { min: 60, max: 95 }; limits.height = { min: 5, max: 14 }; limits.fontSize = { min: 90, max: 130 }; }
-  if (key === 'hero') { limits.width = { min: 60, max: 95 }; limits.height = { min: 25, max: 55 }; }
-  if (key === 'question') { limits.height = { min: 4, max: 14 }; limits.fontSize = { min: 85, max: 180 }; }
-  if (key === 'card') { limits.width = { min: 12, max: 36 }; limits.height = { min: 10, max: 30 }; }
-  if (key === 'response') { limits.height = { min: 10, max: 28 }; limits.fontSize = { min: 85, max: 180 }; }
-  if (key === 'ticker' || key === 'fanTicker') { limits.height = { min: 2, max: 8 }; limits.fontSize = { min: 80, max: 150 }; }
-  if (key === 'footer') limits.height = { min: 12, max: 30 };
+  if (key === 'hero') { limits.width = { min: 25, max: 50 }; limits.height = { min: 20, max: 38 }; }
+  if (key === 'question') { limits.width = { min: 35, max: 48 }; limits.height = { min: 8, max: 18 }; limits.fontSize = { min: 95, max: 220 }; }
+  if (key === 'response') { limits.width = { min: 35, max: 48 }; limits.height = { min: 10, max: 24 }; limits.fontSize = { min: 95, max: 220 }; }
+  if (key === 'cardOne' || key === 'cardTwo' || key === 'cardThree') { limits.width = { min: 18, max: 31 }; limits.height = { min: 16, max: 28 }; limits.fontSize = { min: 95, max: 210 }; }
+  if (key === 'giftRules') { limits.width = { min: 30, max: 48 }; limits.height = { min: 7, max: 15 }; }
+  if (key === 'lastEvent') limits.height = { min: 3, max: 8 };
+  if (key === 'queue') limits.height = { min: 5, max: 12 };
   return limits;
 }
 function clampOverlayLayoutItem(item, key) {
@@ -142,8 +145,16 @@ function mergeOverlayLayoutItem(item, key, saved = {}) {
   if (item.critical) { merged.critical = true; merged.locked = true; }
   return merged;
 }
-function loadOverlayLayout() { try { const saved = JSON.parse(fs.readFileSync(overlayLayoutFile(), 'utf8')); overlayLayout = Object.fromEntries(Object.entries(defaultOverlayLayout).map(([key, item]) => [key, mergeOverlayLayoutItem(item, key, saved[key])])); } catch {} }
-function saveOverlayLayout(next) { overlayLayout = Object.fromEntries(Object.entries(defaultOverlayLayout).map(([key, item]) => [key, mergeOverlayLayoutItem(item, key, next?.[key])])); try { fs.mkdirSync(path.dirname(overlayLayoutFile()), { recursive: true }); fs.writeFileSync(overlayLayoutFile(), JSON.stringify(overlayLayout, null, 2)); } catch {} return overlayLayout; }
+function migrateLegacyOverlayLayout(saved) {
+  const migrated = { ...(saved || {}) };
+  if (migrated.card && !migrated.cardOne) { migrated.cardOne = migrated.card; migrated.cardTwo = migrated.card; migrated.cardThree = migrated.card; }
+  if (migrated.footer && !migrated.giftRules) migrated.giftRules = migrated.footer;
+  if (migrated.ticker && !migrated.lastEvent) migrated.lastEvent = migrated.ticker;
+  if (migrated.fanTicker && !migrated.queue) migrated.queue = migrated.fanTicker;
+  return migrated;
+}
+function loadOverlayLayout() { try { const saved = migrateLegacyOverlayLayout(JSON.parse(fs.readFileSync(overlayLayoutFile(), 'utf8'))); overlayLayout = Object.fromEntries(Object.entries(defaultOverlayLayout).map(([key, item]) => [key, mergeOverlayLayoutItem(item, key, saved[key])])); } catch {} }
+function saveOverlayLayout(next) { const migrated = migrateLegacyOverlayLayout(next); overlayLayout = Object.fromEntries(Object.entries(defaultOverlayLayout).map(([key, item]) => [key, mergeOverlayLayoutItem(item, key, migrated[key])])); try { fs.mkdirSync(path.dirname(overlayLayoutFile()), { recursive: true }); fs.writeFileSync(overlayLayoutFile(), JSON.stringify(overlayLayout, null, 2)); } catch {} return overlayLayout; }
 
 const liveState = {
   version: '1.0.4', connection: 'waiting', username: '@mragew.games', roomId: undefined,

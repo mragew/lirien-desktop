@@ -73,6 +73,17 @@ test('regalo no configurado se registra sin generar lectura', () => {
   assert.equal(readings.length, 0);
 });
 
+test('un regalo repetido con el mismo eventId no genera dos lecturas', () => {
+  const { engine, readings } = setup();
+  const event = { type: 'gift', user: '@rosa', gift: 'Rosita', giftId: '77', eventId: 'gift-77-1' };
+  const rule = { cards: 1, cooldownSec: 0, responseMode: 'brief' };
+  const first = engine.handle(event, rule);
+  const second = engine.handle(event, rule);
+  assert.equal(first.queued, true);
+  assert.equal(second.duplicate, true);
+  assert.equal(readings.length, 1);
+});
+
 test('un nombre visible sin giftId real nunca activa una lectura', () => {
   const { engine, readings } = setup();
   const result = engine.handle({ type: 'gift', user: '@visitante', gift: 'Rosita' }, { cards: 1, cooldownSec: 0 });

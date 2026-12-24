@@ -76,6 +76,7 @@ function createExperienceEngine(options = {}) {
   const questions = new Map();
   const eligibleUsers = [];
   const cooldowns = new Map();
+  const seenEventIds = new Map();
   let selectionBag = [];
   let active = false;
   let cursor = 0;
@@ -113,6 +114,16 @@ function createExperienceEngine(options = {}) {
     const until = cooldowns.get(key) || 0;
     if (until > now) return true;
     cooldowns.set(key, now + Math.max(0, Number(seconds) || 0) * 1000);
+    return false;
+  }
+
+  function duplicateEvent(event) {
+    const eventId = clean(event?.eventId || event?.id);
+    if (!eventId || !['gift', 'follow', 'member'].includes(event?.type)) return false;
+    const now = Date.now();
+    for (const [id, timestamp] of seenEventIds) if (now - timestamp > 120000) seenEventIds.delete(id);
+    if (seenEventIds.has(eventId)) return true;
+    seenEventIds.set(eventId, now);
     return false;
   }
 
@@ -246,6 +257,7 @@ function createExperienceEngine(options = {}) {
   }
 
   function handle(event, rule) {
+    if (duplicateEvent(event)) return { handled: true, kind: event?.type, suppressed: true, duplicate: true };
     const user = rememberUser(event?.user);
     const technicalEvents = new Set(['viewers', 'connection', 'reconnect', 'disconnect', 'error', 'streamEnd']);
     if (technicalEvents.has(event?.type)) {
@@ -318,6 +330,7 @@ function createExperienceEngine(options = {}) {
     eligibleUsers.splice(0, eligibleUsers.length);
     selectionBag = [];
     cooldowns.clear();
+    seenEventIds.clear();
     tapCount = 0;
     readingSequence = 0;
     active = false;

@@ -36,6 +36,7 @@ let runtimeSettings = { ...defaultRuntimeSettings };
 let music;
 const giftRepeatBuffer = new Map();
 const giftCooldowns = new Map();
+const processedGiftEvents = new Map();
 const overlayClients = new Set();
 const OVERLAY_PORT = 8790;
 const GIFT_COOLDOWN_MS = 4000;
@@ -47,7 +48,7 @@ const defaultGiftConfig = {
   rosita: { action: 'Rosita · 1 pregunta + 1 carta · subir 1 posición', cards: 1, queueMove: 1, animation: 'rose', response: true, enabled: true },
   quiereMe: { action: 'Quiéreme / Club de fans · 1 pregunta + 2 cartas', cards: 2, queueMove: 0, animation: 'heart', response: true, enabled: true },
   rosquilla: { action: 'Rosquilla · 1 pregunta + 2 cartas · subir 2 posiciones', cards: 2, queueMove: 2, animation: 'gold', response: true, enabled: true },
-  corazonManos: { action: 'lectura completa', cards: 3, queueMove: 0, animation: 'burst', response: true },
+  corazonManos: { action: 'Corazón en las manos · 1 pregunta + 3 cartas · lectura profunda', cards: 3, queueMove: 0, animation: 'burst', response: true, enabled: true },
 };
 let giftConfig = { ...defaultGiftConfig };
 let actionRules = normalizeActionRules(defaultActionRules);
@@ -361,12 +362,18 @@ function emitUi(type, data = {}) {
 }
 function emitGift(data) {
   const gift = normalizeEvent('gift', data, { source: 'tiktok' });
+  const providerEventId = String(gift.eventId || '');
+  const now = Date.now();
+  if (providerEventId && processedGiftEvents.has(providerEventId)) return;
+  if (providerEventId) {
+    processedGiftEvents.set(providerEventId, now);
+    for (const [eventId, timestamp] of processedGiftEvents) if (now - timestamp > 120000) processedGiftEvents.delete(eventId);
+  }
   const bufferKey = `${gift.user}:${gift.giftId || gift.gift}`;
   const totalCount = (giftRepeatBuffer.get(bufferKey) || 0) + gift.repeatCount;
   if (!gift.repeatEnd) { giftRepeatBuffer.set(bufferKey, totalCount); return; }
   giftRepeatBuffer.delete(bufferKey);
   const eventKey = `${gift.user}:${gift.giftId || gift.gift}`.toLowerCase();
-  const now = Date.now();
   if ((giftCooldowns.get(eventKey) || 0) > now) return;
   giftCooldowns.set(eventKey, now + GIFT_COOLDOWN_MS);
   emitNormalized({ ...gift, repeatCount: totalCount, count: totalCount, timestamp: now, eventId: `gift:${gift.user}:${gift.giftId || gift.gift}:${now}` });
@@ -511,6 +518,7 @@ else {
   ipcMain.handle('mara:music-stop', () => music?.stop() || normalizeMusicSettings(runtimeSettings));
   ipcMain.handle('mara:music-settings', (_event, settings) => { const next = music?.setSettings(settings || {}) || normalizeMusicSettings({ ...runtimeSettings, ...(settings || {}) }); saveRuntimeSettings({ ...runtimeSettings, ...next }); return next; });
   ipcMain.handle('mara:test-tts', async () => { if (runtimeSettings.voice === 'silent') return { ok: false, error: 'El modo de voz está configurado como silencioso.' }; music?.setDucked(true); emitUi('ttsStart', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); try { return await tts.speak('Esta es una prueba de voz de LIRIEN.', { voice: runtimeSettings.voice, language: 'es', speed: runtimeSettings.ttsSpeed, volume: runtimeSettings.ttsVolume }); } finally { music?.setDucked(false); emitUi('ttsEnd', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); } });
+  ipcMain.handle('mara:list-tts-voices', () => tts.listVoices());
   ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, ai: aiStatus(), serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, ai: aiStatus(), serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:open-vertical-window', async () => { const ok = await startOverlayServer(); return { ok: ok && openVerticalWindow(), verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), outputResolution: '1080x1920', outputAspectRatio: '9:16' }; });

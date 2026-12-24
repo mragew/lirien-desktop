@@ -7,7 +7,6 @@ const PRIORITY_RANK = { null: 0, low: 1, medium: 2, high: 3, immediate: 4 };
 
 const defaultActionRules = {
   follow: { id: 'follow', name: 'Seguir', type: 'follow', enabled: true, cards: 1, responseMode: 'brief', questionMode: 'base', priority: 'low', queueMove: 0, cooldownSec: 30, animation: 'violet', tts: true, immediate: false, threshold: 1 },
-  community: { id: 'community', name: 'Unión a la Comunidad', type: 'community', enabled: true, cards: 1, responseMode: 'brief', questionMode: 'base', priority: 'low', queueMove: 0, cooldownSec: 30, animation: 'violet', tts: true, immediate: false, threshold: 1 },
   member: { id: 'member', name: 'Quiéreme / Fan Club', type: 'member', enabled: true, cards: 2, responseMode: 'extended', questionMode: 'base', priority: 'medium', queueMove: 0, cooldownSec: 30, animation: 'heart', tts: true, immediate: false, threshold: 1 },
   taps2000: { id: 'taps2000', name: 'Cada 2.000 tap tap', type: 'likeThreshold', enabled: true, cards: 1, responseMode: 'brief', questionMode: 'random', priority: 'low', queueMove: 0, cooldownSec: 4, animation: 'scan', tts: true, immediate: false, threshold: 2000 },
 };

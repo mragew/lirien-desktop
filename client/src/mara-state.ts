@@ -30,6 +30,10 @@ export type MaraOverlayState = {
   positions?: string[];
   readingActive?: boolean;
   readingQueue?: number;
+  readingId?: string;
+  responseSource?: "gemini" | "fallback" | "local";
+  aiStatus?: "generated" | "fallback" | "local";
+  aiLatencyMs?: number;
   animation: string;
   timestamp: number;
   activity?: Array<{ type: string; user: string; gift?: string; action?: string; cards?: number; state?: string; timestamp: number }>;

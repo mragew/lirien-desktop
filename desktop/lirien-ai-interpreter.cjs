@@ -93,14 +93,15 @@ function createAiInterpreter(options = {}) {
   const timeoutMs = Math.max(25, Number(options.timeoutMs || DEFAULT_TIMEOUT_MS));
   return Object.assign(async function interpret(input = {}) {
     const fallback = input.fallback || {};
+    const startedAt = Date.now();
     try {
       const raw = await Promise.race([Promise.resolve(provider.interpret(input)), new Promise((_, reject) => setTimeout(() => reject(new Error('AI_TIMEOUT')), timeoutMs))]);
       const value = typeof raw === 'string' ? parseJson(raw) || { fullText: raw } : (raw || {});
       const fullText = cleanText(value.fullText || value.text || value.output_text);
       if (!fullText) throw new Error('AI_EMPTY');
-      return { ...fallback, ...value, fullText, overlayText: cleanText(value.overlayText || fullText), shortText: cleanText(value.shortText || firstSentence(fullText)), advice: cleanText(value.advice || fullText), aiStatus: 'generated', aiSource: 'gemini' };
+      return { ...fallback, ...value, fullText, overlayText: cleanText(value.overlayText || fullText), shortText: cleanText(value.shortText || firstSentence(fullText)), advice: cleanText(value.advice || fullText), aiStatus: 'generated', aiSource: 'gemini', aiLatencyMs: Date.now() - startedAt };
     } catch {
-      return { ...fallback, aiStatus: 'fallback', aiSource: 'fallback' };
+      return { ...fallback, aiStatus: 'fallback', aiSource: 'fallback', aiLatencyMs: Date.now() - startedAt };
     }
   }, { provider, getStatus: () => provider.status() });
 }

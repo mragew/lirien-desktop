@@ -41,9 +41,9 @@ Se validaron las rutas funcionales sin depender de un dispositivo de audio real:
 1. Pregunta sola: no fuerza carta y conserva respuesta base.
 2. Seguir: una pregunta y una carta.
 3. Tap tap: se procesa por umbral acumulado, no por cada tap.
-4. Rosita: una carta y promoción de una posición.
+4. Rosita: una carta y promoción de una posición dentro del mismo nivel de prioridad.
 5. Quiéreme: dos cartas y Fan Club.
-6. Rosquilla: dos cartas y promoción de dos posiciones.
+6. Rosquilla: dos cartas y promoción de dos posiciones dentro del mismo nivel de prioridad.
 7. Corazón en las manos: tres cartas y lectura profunda.
 8. Regalo sin `giftId`: no genera lectura configurada.
 9. Música activa durante lectura: la lectura continúa aunque el audio no esté disponible.

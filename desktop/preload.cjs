@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('maraDesktop', {
   getStatus: () => ipcRenderer.invoke('mara:status'),
   getSettings: () => ipcRenderer.invoke('mara:get-settings'),
   setSettings: (settings) => ipcRenderer.invoke('mara:set-settings', settings),
+  getDiagnostics: () => ipcRenderer.invoke('mara:get-diagnostics'),
   getMusicState: () => ipcRenderer.invoke('mara:music-state'),
   playMusic: () => ipcRenderer.invoke('mara:music-play'),
   pauseMusic: () => ipcRenderer.invoke('mara:music-pause'),

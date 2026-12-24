@@ -49,7 +49,7 @@ function checkSourceIntegrity(root = path.resolve(__dirname, '..')) {
     if (!contract.includes(contractLabels[key])) errors.push(`La regla ${key} no aparece en el contrato`);
     if (rule.cards < 1) errors.push(`Cantidad inválida para ${key}`);
   }
-  if (!experienceSource.includes('!event.giftId')) errors.push('El motor no exige giftId real antes de generar una lectura');
+  if (!/event\.giftId\s*==\s*null/.test(experienceSource)) errors.push('El motor no exige giftId real antes de generar una lectura');
   if (!mainSource.includes('Autoriza primero la cuenta de TikTok')) errors.push('El catálogo no exige autorización TikTok');
   if (!mainSource.includes('Conecta un LIVE activo antes de cargar el catálogo real')) errors.push('El catálogo no exige LIVE activo');
   if (!mainSource.includes('/api/lirien/health')) errors.push('Falta endpoint público de health del overlay');

@@ -81,9 +81,9 @@ test('un nombre visible sin giftId real nunca activa una lectura', () => {
   assert.equal(readings.length, 0);
 });
 
-test('una lectura activa conserva las siguientes lecturas en cola', () => {
+test('el TTS mantiene el turno ocupado y la cola avanza al finalizar', () => {
   const readings = [];
-  const engine = createExperienceEngine({ cards, durationMs: 20, onReading: (reading) => readings.push(reading) });
+  const engine = createExperienceEngine({ cards, durationMs: 20, speak: () => new Promise((resolve) => setTimeout(() => resolve({ ok: true }), 20)), onReading: (reading) => readings.push(reading) });
   engine.handle({ type: 'follow', user: '@uno' });
   const queued = engine.handle({ type: 'member', user: '@dos' });
   assert.equal(queued.queued, true);
@@ -94,8 +94,8 @@ test('una lectura activa conserva las siguientes lecturas en cola', () => {
 test('acciones configurables aplican cooldown y conservan el contrato de la lectura', () => {
   const { readings, engine } = setup();
   const configured = { cards: 2, animation: 'gold', responseMode: 'extended', cooldownSec: 60, name: 'Rosquilla configurada' };
-  const first = engine.handle({ type: 'gift', user: '@ana', gift: 'Rosquilla', giftId: 'real-77' }, configured);
-  const second = engine.handle({ type: 'gift', user: '@ana', gift: 'Rosquilla', giftId: 'real-77' }, configured);
+  const first = engine.handle({ type: 'gift', user: '@ana', userId: 'uid-ana', userKey: 'id:uid-ana', gift: 'Rosquilla', giftId: 'real-77' }, configured);
+  const second = engine.handle({ type: 'gift', user: '@ana', userId: 'uid-ana', userKey: 'id:uid-ana', gift: 'Rosquilla', giftId: 'real-77' }, configured);
   assert.equal(first.queued, true);
   assert.equal(second.suppressed, true);
   assert.equal(readings[0].cards.length, 2);
@@ -151,18 +151,133 @@ test('tts false no invoca voz y respuesta brief limita el texto hablado', () => 
   assert.equal(briefSpoken[0], briefSpoken[0].split(/(?<=[.!?])\s+/)[0]);
 });
 
-test('queueMove reordena una lectura pendiente e immediate interrumpe la activa', () => {
+test('queueMove adelanta solo dentro de su prioridad y immediate interrumpe la activa', () => {
   const readings = [];
-  const engine = createExperienceEngine({ cards, durationMs: 1000, onReading: (reading) => readings.push(reading) });
+  const engine = createExperienceEngine({ cards, durationMs: 1000, speak: () => new Promise(() => {}), onReading: (reading) => readings.push(reading) });
   engine.handle({ type: 'follow', user: '@primera' });
-  engine.enqueue({ kind: 'gift', user: '@segunda', cards: 1, queueMove: 1 });
-  engine.enqueue({ kind: 'gift', user: '@tercera', cards: 1 });
+  engine.enqueue({ kind: 'gift', user: '@alta', cards: 1, priority: 'high' });
+  engine.enqueue({ kind: 'gift', user: '@media-a', cards: 1, priority: 'medium' });
+  engine.enqueue({ kind: 'gift', user: '@media-b', cards: 1, priority: 'medium' });
+  engine.enqueue({ kind: 'gift', user: '@media-movida', cards: 1, priority: 'medium', queueMove: 2 });
+  engine.enqueue({ kind: 'gift', user: '@baja', cards: 1, priority: 'low' });
   assert.equal(readings.length, 1);
+  assert.deepEqual(engine.getState().queue.map((job) => job.user), ['@alta', '@media-movida', '@media-a', '@media-b', '@baja']);
 
   const immediateReadings = [];
-  const immediateEngine = createExperienceEngine({ cards, durationMs: 1000, onReading: (reading) => immediateReadings.push(reading) });
+  const immediateEngine = createExperienceEngine({ cards, durationMs: 1000, speak: () => new Promise(() => {}), onReading: (reading) => immediateReadings.push(reading) });
   immediateEngine.handle({ type: 'follow', user: '@activa' });
   immediateEngine.enqueue({ kind: 'gift', user: '@urgente', cards: 3, immediate: true, responseMode: 'deep' });
   assert.equal(immediateReadings.length, 2);
   assert.equal(immediateReadings[1].user, '@urgente');
+});
+
+test('queueMove se aplica por nivel y no se hereda al volver a promocionar una sesión', () => {
+  const engine = createExperienceEngine({ cards, durationMs: 1000, speak: () => new Promise(() => {}) });
+  engine.handle({ type: 'follow', user: '@activa' });
+  engine.enqueue({ kind: 'gift', user: '@movida', userId: 'stable-movida', cards: 1, priority: 'low', queueMove: 2 });
+  engine.enqueue({ kind: 'gift', user: '@alta-a', cards: 1, priority: 'high' });
+  engine.enqueue({ kind: 'gift', user: '@alta-b', cards: 1, priority: 'high' });
+  engine.enqueue({ kind: 'gift', user: '@movida', userId: 'stable-movida', cards: 2, priority: 'high', queueMove: 1 });
+  assert.deepEqual(engine.getState().queue.map((job) => job.user), ['@alta-a', '@movida', '@alta-b']);
+  assert.equal(engine.getState().queue[1].cards, 2);
+  engine.enqueue({ kind: 'gift', user: '@inmediata-a', cards: 1, priority: 'immediate' });
+  engine.enqueue({ kind: 'gift', user: '@inmediata-b', cards: 1, priority: 'immediate' });
+  engine.enqueue({ kind: 'gift', user: '@movida', userId: 'stable-movida', cards: 3, priority: 'immediate', queueMove: 0 });
+  assert.deepEqual(engine.getState().queue.map((job) => job.user), ['@inmediata-a', '@inmediata-b', '@movida', '@alta-a', '@alta-b']);
+});
+
+test('un evento de prioridad menor no mueve una sesión ya consolidada en un nivel superior', () => {
+  const engine = createExperienceEngine({ cards, durationMs: 1000, speak: () => new Promise(() => {}) });
+  engine.handle({ type: 'follow', user: '@activa' });
+  engine.enqueue({ kind: 'gift', user: '@consolidada', userId: 'stable-consolidada', cards: 1, priority: 'high' });
+  engine.enqueue({ kind: 'gift', user: '@alta-b', cards: 1, priority: 'high' });
+  engine.enqueue({ kind: 'gift', user: '@alta-c', cards: 1, priority: 'high' });
+  const before = engine.getState().queue.map((job) => job.user);
+  engine.enqueue({ kind: 'gift', user: '@consolidada', userId: 'stable-consolidada', cards: 1, priority: 'low', queueMove: 2 });
+  assert.deepEqual(engine.getState().queue.map((job) => job.user), before);
+  assert.equal(engine.getState().queue[0].priority, 'high');
+  engine.enqueue({ kind: 'gift', user: '@inmediata-a', cards: 1, priority: 'immediate' });
+  engine.enqueue({ kind: 'gift', user: '@inmediata-b', cards: 1, priority: 'immediate' });
+  engine.enqueue({ kind: 'gift', user: '@consolidada', userId: 'stable-consolidada', cards: 1, priority: 'immediate', queueMove: 0 });
+  assert.deepEqual(engine.getState().queue.map((job) => job.user), ['@inmediata-a', '@inmediata-b', '@consolidada', '@alta-b', '@alta-c']);
+});
+
+test('la respuesta y el TTS no repiten literalmente la pregunta de chat', async () => {
+  for (const question of ['¿debo cambiar de trabajo ahora?', '¿y?']) {
+    const quotedResponse = question === '¿y?'
+      ? 'La calma y la confianza te ayudan. Sobre «y», «y?», “¡y!” y (y?), la carta invita a ordenar el siguiente paso.'
+      : `Sobre «${question}», la carta invita a ordenar el siguiente paso.`;
+    const readings = [];
+    const spoken = [];
+    const engine = createExperienceEngine({
+      cards,
+      durationMs: 0,
+      onReading: (reading) => readings.push(reading),
+      speak: (text) => { spoken.push(text); },
+      interpretReading: async ({ fallback }) => ({ ...fallback, fullText: quotedResponse, shortText: quotedResponse, overlayText: quotedResponse }),
+    });
+    engine.enqueue({ kind: 'gift', user: '@ana', question, cards: 1, priority: 'low' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(readings.length, 1);
+    assert.equal(readings[0].response.fullText.includes(question), false);
+    assert.equal(spoken[0].includes(question), false);
+    if (question === '¿y?') {
+      assert.match(readings[0].response.fullText, /La calma y la confianza te ayudan\./i);
+      assert.doesNotMatch(readings[0].response.fullText, /tu consulta la confianza/i);
+      assert.doesNotMatch(readings[0].response.fullText, /«y»|«y\?»|“¡y!”|\(y\?\)/i);
+    }
+    assert.match(readings[0].response.fullText, /tu consulta/i);
+    engine.reset();
+  }
+});
+
+test('cancelar el LIVE cierra una presentación visual pendiente una sola vez', () => {
+  const readings = [];
+  const presentationEnds = [];
+  const engine = createExperienceEngine({
+    cards,
+    durationMs: 60000,
+    onReading: (reading) => readings.push(reading),
+    onPresentationEnd: (state) => presentationEnds.push(state),
+  });
+  engine.handle({ type: 'follow', user: '@visual', userId: 'visual-user' });
+  assert.equal(readings.length, 1);
+  assert.equal(presentationEnds.length, 0);
+  engine.cancelAll('LIVE_ENDED');
+  assert.equal(presentationEnds.length, 1);
+  assert.equal(presentationEnds[0].sessionId, readings[0].sessionId);
+  engine.reset();
+  assert.equal(presentationEnds.length, 1);
+
+  const instantEnds = [];
+  const instantEngine = createExperienceEngine({ cards, durationMs: 0, onPresentationEnd: (state) => instantEnds.push(state) });
+  instantEngine.handle({ type: 'follow', user: '@instantanea' });
+  assert.equal(instantEnds.length, 1);
+  instantEngine.reset();
+  assert.equal(instantEnds.length, 1);
+});
+
+test('una lectura nueva cierra la presentación reemplazada antes de iniciar la siguiente', async () => {
+  const readings = [];
+  const presentationEnds = [];
+  const speechResolvers = [];
+  const engine = createExperienceEngine({
+    cards,
+    durationMs: 60000,
+    onReading: (reading) => readings.push(reading),
+    onPresentationEnd: (state) => presentationEnds.push(state),
+    speak: () => new Promise((resolve) => speechResolvers.push(resolve)),
+  });
+  engine.handle({ type: 'follow', user: '@primero', userId: 'first-user' });
+  engine.handle({ type: 'follow', user: '@segundo', userId: 'second-user' });
+  assert.equal(readings.length, 1);
+  speechResolvers[0]({ ok: true });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(readings.length, 2);
+  assert.equal(presentationEnds.length, 1);
+  assert.equal(presentationEnds[0].sessionId, readings[0].sessionId);
+  assert.equal(presentationEnds[0].reasonCode, 'PRESENTATION_REPLACED');
+  engine.cancelAll('LIVE_ENDED');
+  assert.equal(presentationEnds.length, 2);
+  assert.equal(presentationEnds[1].sessionId, readings[1].sessionId);
 });

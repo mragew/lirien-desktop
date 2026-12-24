@@ -66,8 +66,8 @@ Esta tabla es la fuente funcional de verdad para el preset inicial. Ninguna fase
 | Seguir | 1 | 1 | Respuesta para el nuevo seguidor |
 | Cada 2.000 tap tap acumulados | 1 | 1 | Persona seleccionada al azar |
 | Quiéreme / Club de fans | 1 | 2 | Lectura de dos cartas |
-| Rosita | 1 | 1 | Subir 1 posición |
-| Rosquilla | 1 | 2 | Subir 2 posiciones |
+| Rosita | 1 | 1 | Subir 1 posición dentro de su nivel de prioridad |
+| Rosquilla | 1 | 2 | Subir 2 posiciones dentro de su nivel de prioridad |
 | Corazón en las manos | 1 | 3 | Lectura profunda y respuesta inmediata |
 
 ### Reglas de interpretación
@@ -75,8 +75,8 @@ Esta tabla es la fuente funcional de verdad para el preset inicial. Ninguna fase
 - Seguir genera una pregunta y una carta.
 - Los tap tap se acumulan; cada bloque de 2.000 genera una pregunta y una carta para una persona elegible seleccionada al azar.
 - Quiéreme/Club de fans genera una pregunta y dos cartas.
-- Rosita genera una pregunta, una carta y sube una posición.
-- Rosquilla genera una pregunta, dos cartas y sube dos posiciones.
+- Rosita genera una pregunta, una carta y sube una posición dentro de su nivel de prioridad.
+- Rosquilla genera una pregunta, dos cartas y sube dos posiciones dentro de su nivel de prioridad.
 - Corazón en las manos genera una pregunta, tres cartas y una lectura profunda prioritaria.
 - Las lecturas se ejecutan mediante una cola cuando ya existe una lectura activa.
 - Los regalos repetibles se agrupan y no generan respuestas duplicadas por cada paquete de la racha.

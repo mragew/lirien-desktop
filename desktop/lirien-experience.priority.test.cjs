@@ -17,11 +17,11 @@ test('follow queda en prioridad baja y chat no genera lectura', () => {
 
 test('una lectura alta se coloca delante de una lectura baja pendiente', async () => {
   const readings = [];
-  const engine = createExperienceEngine({ cards, durationMs: 20, onReading: (reading) => readings.push(reading) });
+  const engine = createExperienceEngine({ cards, durationMs: 20, speak: () => new Promise((resolve) => setTimeout(() => resolve({ ok: true }), 20)), onReading: (reading) => readings.push(reading) });
   engine.enqueue({ kind: 'follow', user: '@bajo', cards: 1, priority: 'low' });
   engine.enqueue({ kind: 'gift', user: '@medio', cards: 1, priority: 'medium' });
   engine.enqueue({ kind: 'gift', user: '@alto', cards: 2, priority: 'high' });
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await new Promise((resolve) => setTimeout(resolve, 80));
   assert.equal(readings[0].user, '@bajo');
   assert.equal(readings[1].user, '@alto');
   assert.equal(readings[1].priority, 'high');
@@ -48,10 +48,10 @@ test('Rosita queda media y Rosquilla alta aunque ambas usen regalos configurados
 
 test('un usuario pendiente no se duplica y su regalo eleva la lectura existente', () => {
   const readings = [];
-  const engine = createExperienceEngine({ cards, durationMs: 1000, onReading: (reading) => readings.push(reading) });
+  const engine = createExperienceEngine({ cards, durationMs: 1000, speak: () => new Promise(() => {}), onReading: (reading) => readings.push(reading) });
   engine.enqueue({ kind: 'follow', user: '@activa', cards: 1, priority: 'low' });
-  engine.enqueue({ kind: 'follow', user: '@pendiente', cards: 1, priority: 'low' });
-  engine.enqueue({ kind: 'gift', user: '@pendiente', gift: 'Rosquilla', giftId: 'donut-real', cards: 2, priority: 'high', queueMove: 2 });
+  engine.enqueue({ kind: 'follow', user: '@pendiente', userId: 'uid-pendiente', userKey: 'id:uid-pendiente', cards: 1, priority: 'low' });
+  engine.enqueue({ kind: 'gift', user: '@pendiente', userId: 'uid-pendiente', userKey: 'id:uid-pendiente', gift: 'Rosquilla', giftId: 'donut-real', cards: 2, priority: 'high', queueMove: 2 });
   const state = engine.getState();
   assert.equal(state.queueLength, 1);
   assert.equal(state.queue[0].user, '@pendiente');

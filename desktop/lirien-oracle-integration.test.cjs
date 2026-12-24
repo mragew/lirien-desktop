@@ -9,8 +9,8 @@ const { createExperienceEngine } = require('./lirien-experience.cjs');
 test('runtime Desktop usa dominio y respuesta avanzada para una lectura de negocio', () => {
   const readings = [];
   const engine = createExperienceEngine({ cards, durationMs: 0, createAdvancedReading: createMaraOracleRuntime(cards), onReading: (reading) => readings.push(reading) });
-  engine.handle({ type: 'chat', user: '@ana', comment: '¿Cómo está mi empresa según mis redes?' });
-  engine.handle({ type: 'gift', user: '@ana', gift: 'Rosita', giftId: 'rose-real' }, { cards: 1, cooldownSec: 0 });
+  engine.handle({ type: 'chat', user: '@ana', userId: 'uid-ana', userKey: 'id:uid-ana', comment: '¿Cómo está mi empresa según mis redes?' });
+  engine.handle({ type: 'gift', user: '@ana', userId: 'uid-ana', userKey: 'id:uid-ana', gift: 'Rosita', giftId: 'rose-real' }, { cards: 1, cooldownSec: 0 });
   assert.equal(readings.length, 1);
   assert.equal(readings[0].domain, 'business');
   assert.equal(readings[0].cards.length, 1);

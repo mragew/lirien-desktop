@@ -26,14 +26,27 @@ declare global {
   interface MaraTikTokAuthStatus { configured: boolean; connected: boolean; pending?: boolean; state?: "unconfigured" | "ready" | "awaitingAuthorization" | "authorized"; username?: string; openId?: string; scope?: string; expiresAt?: number; refreshExpiresAt?: number; callbackUrl?: string; }
   interface MaraLiveEvent { type: string; data?: Record<string, unknown>; username?: string; timestamp: number; }
   interface MaraActionRule { id: string; name: string; type: string; enabled: boolean; giftId?: string; giftName?: string; cards: number; responseMode: "brief" | "extended" | "deep"; questionMode: "base" | "random"; priority: "null" | "low" | "medium" | "high" | "immediate"; queueMove: number; cooldownSec: number; animation: string; tts: boolean; immediate: boolean; threshold: number; }
-  interface LirienRuntimeSettings { voice: "local" | "silent"; responseMode: "brief" | "extended"; responseDuration: number; animationIntensity: "soft" | "standard" | "high"; fanClubEnabled: boolean; autoResponse: boolean; eventCooldown: number; socialInviteRate?: number; ttsSpeed?: number; ttsVolume: number; cardIntervalMs: number; readingRecoveryMs: number; musicEnabled: boolean; musicVolume: number; musicDuckedVolume: number; musicTrack: string; musicLoop: boolean; musicPlaying: boolean; }
+  interface LirienRuntimeSettings { voice: "local" | "silent"; responseMode: "brief" | "extended"; responseDuration: number; animationIntensity: "soft" | "standard" | "high"; fanClubEnabled: boolean; autoResponse: boolean; eventCooldown: number; socialInviteRate?: number; ttsSpeed?: number; ttsVolume: number; cardIntervalMs: number; readingRecoveryMs: number; queueWaitTimeoutMs: number; aiTimeoutMs: number; ttsTimeoutMs: number; maxSessionMs: number; musicEnabled: boolean; musicVolume: number; musicDuckedVolume: number; musicTrack: string; musicLoop: boolean; musicPlaying: boolean; }
   interface LirienMusicState { musicEnabled: boolean; musicVolume: number; musicDuckedVolume: number; musicTrack: string; musicLoop: boolean; musicPlaying: boolean; musicDucked: boolean; effectiveVolume: number; }
+  interface LirienEventDiagnostics {
+    generatedAt: number;
+    eventStats: { received: number; processed: number; duplicatesIgnored: number; failed: number; countsByType: Record<string, number>; recentEvents: Array<{ eventId: string; eventType: string; source: string; userId: string; receivedAt: number; processedAt?: number; state: string; durationMs: number; reasonCode?: string }> };
+    sessionCounts: Record<string, number>;
+    activeSession?: { sessionId: string; eventType: string; userId?: string; displayName: string; state: string; startedAt?: number; queuePosition?: number };
+    waiting: Array<{ sessionId: string; eventType: string; userId?: string; displayName: string; queuePosition?: number; createdAt: number }>;
+    sessionsRecent: Array<{ sessionId: string; eventType: string; userId?: string; displayName: string; state: string; queuePosition?: number; createdAt: number; startedAt?: number; finishedAt?: number; errorCode?: string; result?: string; aiStatus?: string; aiDurationMs?: number; ttsStatus?: string; ttsDurationMs?: number; ttsErrorCode?: string }>;
+    transitions: Array<{ sessionId: string; from?: string; to: string; at: number }>;
+    connectionErrors: Array<{ at: number; code: string }>;
+    ttsActive: boolean;
+    lastPresented?: { sessionId: string; userId?: string; displayedAt: number; cardCount: number };
+  }
   interface Window {
     __MANUS_CONFIG__?: { projectId: string; oauthPortalUrl: string; apiUrl: string; apiBrowserKey: string };
     maraDesktop?: {
       getStatus?: () => Promise<MaraDesktopStatus>;
       getSettings?: () => Promise<LirienRuntimeSettings>;
       setSettings?: (settings: LirienRuntimeSettings) => Promise<{ ok: boolean; settings: LirienRuntimeSettings }>;
+      getDiagnostics?: () => Promise<LirienEventDiagnostics>;
       getMusicState?: () => Promise<LirienMusicState>;
       playMusic?: () => Promise<LirienMusicState>;
       pauseMusic?: () => Promise<LirienMusicState>;

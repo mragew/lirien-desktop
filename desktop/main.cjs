@@ -2,12 +2,15 @@ const { app, BrowserWindow, ipcMain, shell, safeStorage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
+const { createHash } = require('node:crypto');
 const { normalizeEvent } = require('./event-normalizer.cjs');
+const { createEventOrchestrator } = require('./event-orchestrator.cjs');
 const { createTikTokAuth } = require('./tiktok-auth.cjs');
 const { LirienLiveConnector } = require('./live-connector.cjs');
 const { createExperienceEngine } = require('./lirien-experience.cjs');
 const { createMaraOracleRuntime } = require('./mara-oracle-runtime.cjs');
 const { createAiInterpreter } = require('./lirien-ai-interpreter.cjs');
+const { publicReadingPayload, publicOverlayState, publicEventData, publicSocialResponsePayload, safeRendererEventData, publicOverlayError } = require('./overlay-payload.cjs');
 const { defaultActionRules, normalizeAction, normalizeActionRules, giftRulesById } = require('./action-rules.cjs');
 const { createMusicController, normalizeMusicSettings } = require('./music.cjs');
 const tts = require('./tts.cjs');
@@ -30,8 +33,9 @@ const SESSION_PRESET = 'lirien-vertical-1080x1920';
 let presetState = 'ready';
 let serverState = 'stopped';
 let experienceEngine;
+let activeTtsSessionId;
 let tiktokAuth;
-const defaultRuntimeSettings = { voice: 'local', responseMode: 'extended', responseDuration: 12, animationIntensity: 'standard', fanClubEnabled: true, autoResponse: true, eventCooldown: 4, socialInviteRate: 0.25, ttsSpeed: 155, ttsVolume: 0.85, cardIntervalMs: 1400, readingRecoveryMs: 700, musicEnabled: false, musicVolume: 0.18, musicDuckedVolume: 0.045, musicTrack: 'audio/lirien-mystic-business.mp3', musicLoop: true, musicPlaying: false };
+const defaultRuntimeSettings = { voice: 'local', responseMode: 'extended', responseDuration: 12, animationIntensity: 'standard', fanClubEnabled: true, autoResponse: true, eventCooldown: 4, socialInviteRate: 0.25, ttsSpeed: 155, ttsVolume: 0.85, cardIntervalMs: 1400, readingRecoveryMs: 700, queueWaitTimeoutMs: 300000, aiTimeoutMs: 10000, ttsTimeoutMs: 30000, maxSessionMs: 60000, musicEnabled: false, musicVolume: 0.18, musicDuckedVolume: 0.045, musicTrack: 'audio/lirien-mystic-business.mp3', musicLoop: true, musicPlaying: false };
 let runtimeSettings = { ...defaultRuntimeSettings };
 let music;
 const giftRepeatBuffer = new Map();
@@ -39,6 +43,14 @@ const giftCooldowns = new Map();
 const overlayClients = new Set();
 const OVERLAY_PORT = 8790;
 const GIFT_COOLDOWN_MS = 4000;
+const GIFT_AGGREGATION_TTL_MS = 10000;
+function pruneGiftAggregation(now = Date.now()) {
+  for (const [key, aggregate] of giftRepeatBuffer) if (now - Number(aggregate.updatedAt || now) > GIFT_AGGREGATION_TTL_MS) giftRepeatBuffer.delete(key);
+  for (const [key, until] of giftCooldowns) if (until <= now) giftCooldowns.delete(key);
+  while (giftRepeatBuffer.size > 1000) giftRepeatBuffer.delete(giftRepeatBuffer.keys().next().value);
+  while (giftCooldowns.size > 5000) giftCooldowns.delete(giftCooldowns.keys().next().value);
+}
+function clearGiftAggregation() { giftRepeatBuffer.clear(); giftCooldowns.clear(); }
 const connectionModes = new Set(['server', 'fallback']);
 let connectionMode = 'server';
 const defaultGiftConfig = {
@@ -51,7 +63,7 @@ const defaultGiftConfig = {
 };
 let giftConfig = { ...defaultGiftConfig };
 let actionRules = normalizeActionRules(defaultActionRules);
-const aiInterpreter = process.env.LIRIEN_AI_ENDPOINT || process.env.LIRIEN_AI_API_KEY ? createAiInterpreter() : undefined;
+const aiInterpreter = process.env.LIRIEN_AI_ENDPOINT || process.env.LIRIEN_AI_API_KEY ? createAiInterpreter({ getTimeoutMs: () => runtimeSettings.aiTimeoutMs }) : undefined;
 function normalizeGiftRule(rule = {}) {
   return {
     action: String(rule.action || 'LECTURA LIRIEN'),
@@ -99,6 +111,10 @@ function normalizeRuntimeSettings(settings = {}) {
     ttsVolume: Math.max(0, Math.min(1, Number(settings.ttsVolume ?? defaultRuntimeSettings.ttsVolume))),
     cardIntervalMs: Math.max(0, Math.min(10000, Number(settings.cardIntervalMs ?? defaultRuntimeSettings.cardIntervalMs))),
     readingRecoveryMs: Math.max(0, Math.min(10000, Number(settings.readingRecoveryMs ?? defaultRuntimeSettings.readingRecoveryMs))),
+    queueWaitTimeoutMs: Math.max(1000, Math.min(600000, Number(settings.queueWaitTimeoutMs ?? defaultRuntimeSettings.queueWaitTimeoutMs))),
+    aiTimeoutMs: Math.max(100, Math.min(60000, Number(settings.aiTimeoutMs ?? defaultRuntimeSettings.aiTimeoutMs))),
+    ttsTimeoutMs: Math.max(1000, Math.min(180000, Number(settings.ttsTimeoutMs ?? defaultRuntimeSettings.ttsTimeoutMs))),
+    maxSessionMs: Math.max(5000, Math.min(300000, Number(settings.maxSessionMs ?? defaultRuntimeSettings.maxSessionMs))),
     ...normalizeMusicSettings({ ...defaultRuntimeSettings, ...settings }),
   };
 }
@@ -115,6 +131,8 @@ const defaultOverlayLayout = {
   footer: { label: 'Cuaderno y fila', visible: true, active: true, locked: false, critical: false, x: 54, y: 70, width: 42, height: 20, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 105, lineHeight: 1.25, background: 'panel', backgroundOpacity: .9 },
 };
 let overlayLayout = { ...defaultOverlayLayout };
+const connectionErrors = [];
+const eventOrchestrator = createEventOrchestrator({ onError: (error) => { connectionErrors.unshift({ at: Date.now(), code: String(error?.code || 'EVENT_HANDLER_ERROR').replace(/[^A-Z0-9_-]/gi, '').slice(0, 48) || 'EVENT_HANDLER_ERROR' }); connectionErrors.length = Math.min(connectionErrors.length, 30); } });
 function overlayLayoutFile() { return path.join(app.getPath('userData'), 'lirien-overlay-layout.json'); }
 function overlayLayoutLimits(key) {
   const limits = { x: { min: 0, max: 94 }, y: { min: 0, max: 94 }, width: { min: 4, max: 95 }, height: { min: 2, max: 50 }, opacity: { min: 0, max: 1 }, rotation: { min: -12, max: 12 }, scale: { min: .25, max: 2 }, fontSize: { min: 70, max: 220 }, lineHeight: { min: .9, max: 1.8 }, animationSpeed: { min: .25, max: 3 }, backgroundOpacity: { min: 0, max: 1 } };
@@ -147,9 +165,9 @@ function saveOverlayLayout(next) { overlayLayout = Object.fromEntries(Object.ent
 
 const liveState = {
   version: '1.0.4', connection: 'waiting', username: '@mragew.games', roomId: undefined,
-  viewerCount: 0, followerCount: 0, chat: [], queue: ['@carlosm', '@sofi.yang', '@luisortiz', '@mariana', '@diegom', '@valentina'],
+  viewerCount: 0, followerCount: 0, queue: ['@carlosm', '@sofi.yang', '@luisortiz', '@mariana', '@diegom', '@valentina'],
   ticker: 'LIRIEN está lista para recibir el próximo evento del LIVE', fanTicker: 'FAN CLUB · Esperando nuevos miembros',
-  activeEvent: 'idle', activeUser: '@usuario', activeGift: '', cards: 0, readingTitle: 'ESPERANDO LECTURA',
+  activeEvent: 'idle', activeUser: '@usuario', activeGift: '', cards: 0, readingTitle: 'ESPERANDO LECTURA', activeSessionId: undefined, presentationSessionId: undefined, presentationActive: false,
   readingText: 'LIRIEN está lista para recibir preguntas, seguidores, tap tap acumulados y regalos configurados.',
   animation: 'ambient', activity: [], timestamp: Date.now(),
 };
@@ -197,7 +215,7 @@ function updateState(type, data = {}) {
   }
   const user = data.user || data.username || liveState.activeUser || '@usuario';
   const eventMap = {
-    chat: { activeEvent: 'NUEVA CONSULTA', activeUser: user, ticker: `NUEVA CONSULTA · ${user} · ${data.comment || 'mensaje recibido'}`, cards: 0, activeGift: '', readingTitle: 'CONSEJO BREVE', animation: 'scan' },
+    chat: { activeEvent: 'NUEVA CONSULTA', activeUser: user, ticker: `NUEVA CONSULTA · ${user} · mensaje recibido`, cards: 0, activeGift: '', readingTitle: 'CONSEJO BREVE', animation: 'scan' },
     follow: { activeEvent: 'NUEVO SEGUIDOR', activeUser: user, ticker: `NUEVO SEGUIDOR · ${user} · 1 pregunta + 1 carta`, cards: 0, activeGift: 'Seguir', readingTitle: 'PREPARANDO UNA CARTA', animation: 'violet' },
     like: { activeEvent: 'TAPS DEL LIVE', activeUser: user, ticker: `TAPS · ${user} · ${data.count || 1}`, cards: 0, activeGift: '', readingTitle: 'ACUMULANDO TAP TAPS', animation: 'scan' },
     gift: { activeEvent: String(data.gift || 'REGALO').toUpperCase(), activeUser: user, activeGift: data.gift || 'regalo', ticker: `${String(data.gift || 'REGALO').toUpperCase()} · ${user}${data.count > 1 ? ` · x${data.count}` : ''}`, cards: 0, readingTitle: 'EVENTO RECIBIDO', animation: data.animation || 'rose' },
@@ -209,7 +227,6 @@ function updateState(type, data = {}) {
     const match = data.giftId == null ? undefined : giftConfig[String(data.giftId)];
     if (match) Object.assign(liveState, { cards: match.cards || 0, animation: match.animation || 'rose', readingTitle: match.cards > 2 ? 'LECTURA COMPLETA' : match.cards > 1 ? 'DOS CARTAS' : match.cards ? 'UNA CARTA' : 'CONSEJO BREVE' });
   }
-  if (type === 'chat' && data.comment) liveState.chat = [{ user, comment: data.comment }, ...liveState.chat].slice(0, 6);
   if (['follow', 'gift', 'member'].includes(type) && user !== '@usuario') liveState.queue = [user, ...liveState.queue.filter((item) => item !== user)].slice(0, 6);
   liveState.activity = [{ type, user, gift: data.gift || '', action: type === 'gift' ? (giftConfig[String(data.giftId)] ? 'Regla configurada' : 'Evento recibido · sin regla') : type === 'follow' ? 'Seguidor · lectura independiente' : type === 'like' ? 'Taps · acumulando' : type === 'member' ? 'Fan Club · lectura independiente' : 'Evento recibido', cards: liveState.cards, state: type === 'gift' ? 'Procesando lectura' : 'Registrado', timestamp: Date.now() }, ...liveState.activity].slice(0, 12);
   liveState.timestamp = Date.now();
@@ -217,22 +234,34 @@ function updateState(type, data = {}) {
 function isWindowAlive(target = win) {
   return Boolean(target && !target.isDestroyed() && target.webContents && !target.webContents.isDestroyed());
 }
-function emitNormalized(event) {
+function routeNormalizedEvent(event) {
+  if (event.type === 'error') {
+    connectionErrors.unshift({ at: Date.now(), code: 'LIVE_CONNECTOR_ERROR' });
+    if (connectionErrors.length > 30) connectionErrors.length = 30;
+  }
   updateState(event.type, event);
   const rule = event.type === 'gift' && event.giftId != null ? giftConfig[String(event.giftId)] : undefined;
-  const experienceResult = experienceEngine?.handle(event, rule);
+  let experienceResult;
+  try { experienceResult = experienceEngine?.handle(event, rule); }
+  catch (error) {
+    connectionErrors.unshift({ at: Date.now(), code: String(error?.code || 'EXPERIENCE_HANDLER_ERROR').replace(/[^A-Z0-9_-]/gi, '').slice(0, 48) || 'EXPERIENCE_HANDLER_ERROR' });
+    if (connectionErrors.length > 30) connectionErrors.length = 30;
+    emitUi('orchestrationError', { eventType: event.type, code: error?.code || 'EXPERIENCE_HANDLER_ERROR' });
+  }
   if (experienceResult?.kind === 'gift' && experienceResult.configured === false) {
     liveState.ticker = `REGALO RECIBIDO · ${event.gift || 'Regalo TikTok'} · sin regla configurada`;
     liveState.activity = [{ type: event.type, user: event.user, gift: event.gift || '', action: 'Evento recibido · sin cartas', cards: 0, state: 'Registrado', timestamp: Date.now() }, ...liveState.activity].slice(0, 12);
   }
-  const payload = { type: event.type, data: event, username: liveUsername, timestamp: event.timestamp };
+  const publicData = publicEventData(event);
+  const payload = { type: event.type, data: publicData, username: liveUsername, timestamp: event.timestamp };
   for (const client of overlayClients) {
     try { client.write(`event: ${event.type}\ndata: ${JSON.stringify(payload)}\n\n`); } catch { overlayClients.delete(client); }
   }
   if (isWindowAlive()) win.webContents.send('mara:event', payload);
 }
+function emitNormalized(event) { return eventOrchestrator.dispatch(event, routeNormalizedEvent); }
 function broadcastOverlayState(type, data = {}) {
-  const payload = { type, data: { ...data, state: { ...liveState } }, username: liveUsername, timestamp: Date.now() };
+  const payload = { type, data: { ...data, state: publicOverlayState(liveState) }, username: liveUsername, timestamp: Date.now() };
   for (const client of overlayClients) { try { client.write(`event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`); } catch { overlayClients.delete(client); } }
   if (isWindowAlive()) win.webContents.send('mara:event', payload);
 }
@@ -259,10 +288,13 @@ function applyExperienceReading(reading) {
   liveState.animationIntensity = reading.animationIntensity || runtimeSettings.animationIntensity;
   liveState.ticker = `${liveState.activeEvent} · ${liveState.activeUser}${reading.gift ? ` · ${reading.gift}` : ''} · ${liveState.cards} carta${liveState.cards === 1 ? '' : 's'}`;
   liveState.readingActive = true;
+  liveState.presentationActive = true;
+  liveState.activeSessionId = reading.sessionId;
+  liveState.presentationSessionId = reading.sessionId;
   liveState.readingQueue = Number(reading.queueLength || 0);
   liveState.activity = [{ type: reading.kind || 'reading', user: liveState.activeUser, gift: reading.gift || '', action: response.title || 'Lectura generada', cards: liveState.cards, state: 'Procesando lectura', timestamp: Date.now() }, ...liveState.activity].slice(0, 12);
   liveState.timestamp = Date.now();
-  broadcastOverlayState('reading', { reading });
+  broadcastOverlayState('reading', { reading: publicReadingPayload(reading) });
 }
 function applySocialResponse(response) {
   liveState.activeEvent = 'LIRIEN RESPONDE';
@@ -284,13 +316,20 @@ function applySocialResponse(response) {
   liveState.ticker = `${liveState.readingTitle} · ${liveState.activeUser}`;
   liveState.readingActive = false;
   liveState.timestamp = Date.now();
-  broadcastOverlayState('socialResponse', { response });
+  broadcastOverlayState('socialResponse', { response: publicSocialResponsePayload(response) });
 }
 function finishExperienceReading(state = {}) {
+  if (!state.sessionId || liveState.activeSessionId === state.sessionId) liveState.activeSessionId = undefined;
   liveState.readingActive = false;
   liveState.readingQueue = Number(state.queueLength || 0);
   liveState.timestamp = Date.now();
   broadcastOverlayState('readingEnd', { queueLength: liveState.readingQueue });
+}
+function finishExperiencePresentation(state = {}) {
+  if (liveState.presentationSessionId !== state.sessionId) return;
+  liveState.presentationActive = false;
+  liveState.timestamp = Date.now();
+  broadcastOverlayState('readingPresentationEnd');
 }
 function emit(type, data = {}, options = {}) {
   try {
@@ -300,19 +339,25 @@ function emit(type, data = {}, options = {}) {
   }
 }
 function emitUi(type, data = {}) {
-  if (isWindowAlive()) win.webContents.send('mara:event', { type, data, username: liveUsername, timestamp: Date.now() });
+  if (isWindowAlive()) win.webContents.send('mara:event', { type, data: safeRendererEventData(data), username: liveUsername, timestamp: Date.now() });
 }
 function emitGift(data) {
+  pruneGiftAggregation();
   const gift = normalizeEvent('gift', data, { source: 'tiktok' });
-  const bufferKey = `${gift.user}:${gift.giftId || gift.gift}`;
-  const totalCount = (giftRepeatBuffer.get(bufferKey) || 0) + gift.repeatCount;
-  if (!gift.repeatEnd) { giftRepeatBuffer.set(bufferKey, totalCount); return; }
-  giftRepeatBuffer.delete(bufferKey);
-  const eventKey = `${gift.user}:${gift.giftId || gift.gift}`.toLowerCase();
-  const now = Date.now();
-  if ((giftCooldowns.get(eventKey) || 0) > now) return;
-  giftCooldowns.set(eventKey, now + GIFT_COOLDOWN_MS);
-  emitNormalized({ ...gift, repeatCount: totalCount, count: totalCount, timestamp: now, eventId: `gift:${gift.user}:${gift.giftId || gift.gift}:${now}` });
+  return eventOrchestrator.dispatch(gift, (receivedGift) => {
+    const aggregationUser = receivedGift.userId || receivedGift.user || 'unknown';
+    const bufferKey = `${aggregationUser}:${receivedGift.giftId ?? receivedGift.gift}`;
+    const currentTime = Date.now();
+    const previous = giftRepeatBuffer.get(bufferKey) || { count: 0 };
+    const aggregate = { count: previous.count + receivedGift.repeatCount, updatedAt: currentTime };
+    if (!receivedGift.repeatEnd) { giftRepeatBuffer.set(bufferKey, aggregate); return; }
+    giftRepeatBuffer.delete(bufferKey);
+    const eventKey = `${aggregationUser}:${receivedGift.giftId ?? receivedGift.gift}`;
+    if ((giftCooldowns.get(eventKey) || 0) > currentTime) return;
+    giftCooldowns.set(eventKey, currentTime + GIFT_COOLDOWN_MS);
+    pruneGiftAggregation(currentTime);
+    routeNormalizedEvent({ ...receivedGift, repeatCount: aggregate.count, count: aggregate.count, timestamp: currentTime });
+  });
 }
 function simulateEvent(kind) {
   const testUsers = { chat: '@sofi.yang', follow: '@nuevo.seguidor', taps: '@usuario.activo', rosita: '@carlosm', quiereMe: '@sofi.yang', corazonCoreano: '@luisortiz', rosquilla: '@mariana', corazonManos: '@valentina' };
@@ -343,12 +388,12 @@ function startOverlayServer() {
     overlayServer = http.createServer((request, response) => {
     response.setHeader('X-LIRIEN-Version', APP_VERSION);
     const requestUrl = new URL(request.url || '/', `http://127.0.0.1:${OVERLAY_PORT}`);
-    if (requestUrl.pathname === '/api/mara/state' || requestUrl.pathname === '/api/lirien/state') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ...liveState, version: APP_VERSION, username: `@${liveUsername}`, connection: liveConnectionState, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady, preset: SESSION_PRESET, presetState, serverState, serverPort: OVERLAY_PORT, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html` })); return; }
+    if (requestUrl.pathname === '/api/mara/state' || requestUrl.pathname === '/api/lirien/state') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ...publicOverlayState(liveState), version: APP_VERSION, username: `@${liveUsername}`, connection: liveConnectionState, overlayRunning: overlayListening, overlayError: publicOverlayError(overlayError), liveConnectionState, eventStreamReady, preset: SESSION_PRESET, presetState, serverState, serverPort: OVERLAY_PORT, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html` })); return; }
     if (requestUrl.pathname === '/api/mara/layout' || requestUrl.pathname === '/api/lirien/layout') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(overlayLayout)); return; }
     if (requestUrl.pathname === '/api/mara/activity' || requestUrl.pathname === '/api/lirien/activity') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(liveState.activity || [])); return; }
     if (requestUrl.pathname === '/api/mara/profile' || requestUrl.pathname === '/api/lirien/profile') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ name: 'LIRIEN Principal', version: APP_VERSION, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html` })); return; }
-    if (requestUrl.pathname === '/api/mara/health' || requestUrl.pathname === '/api/lirien/health') { const assets = assetStatus(); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ok: serverState === 'ready' && !overlayError && assets.index && assets.hologram && assets.cardsReady, preset: SESSION_PRESET, presetState, serverState, serverPort: OVERLAY_PORT, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayError, liveConnectionState, eventStreamReady, assets })); return; }
-    if (requestUrl.pathname === '/api/mara/events' || requestUrl.pathname === '/api/lirien/events') { response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-store', Connection: 'keep-alive', 'Access-Control-Allow-Origin': '*' }); response.write(`event: ready\ndata: ${JSON.stringify({ type: 'ready', data: { version: APP_VERSION, state: liveState } })}\n\n`); overlayClients.add(response); request.on('close', () => overlayClients.delete(response)); return; }
+    if (requestUrl.pathname === '/api/mara/health' || requestUrl.pathname === '/api/lirien/health') { const assets = assetStatus(); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ok: serverState === 'ready' && !overlayError && assets.index && assets.hologram && assets.cardsReady, preset: SESSION_PRESET, presetState, serverState, serverPort: OVERLAY_PORT, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayError: publicOverlayError(overlayError), liveConnectionState, eventStreamReady, assets })); return; }
+    if (requestUrl.pathname === '/api/mara/events' || requestUrl.pathname === '/api/lirien/events') { response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-store', Connection: 'keep-alive', 'Access-Control-Allow-Origin': '*' }); response.write(`event: ready\ndata: ${JSON.stringify({ type: 'ready', data: { version: APP_VERSION, state: publicOverlayState(liveState) } })}\n\n`); overlayClients.add(response); request.on('close', () => overlayClients.delete(response)); return; }
     if (requestUrl.pathname === '/api/mara/test-event' || requestUrl.pathname === '/api/lirien/test-event') { const kind = requestUrl.searchParams.get('kind') || 'chat'; const result = simulateEvent(kind); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(result)); return; }
     let relativePath = decodeURIComponent(requestUrl.pathname);
     if (relativePath === '/' || relativePath === '/mara-overlay' || relativePath === '/mara-overlay/' || relativePath === '/mara-overlay/index.html' || relativePath === '/lirien-overlay' || relativePath === '/lirien-overlay/' || relativePath === '/lirien-overlay/index.html' || relativePath === '/lirien-overlay/mobile.html') relativePath = '/index.html';
@@ -373,6 +418,8 @@ function startOverlayServer() {
 }
 function stopOverlayServer() { for (const client of overlayClients) { try { client.end(); } catch {} } overlayClients.clear(); if (!overlayServer) { serverState = 'stopped'; return; } try { overlayServer.close(); } catch {} overlayListening = false; serverState = 'stopped'; overlayStartPromise = undefined; overlayServer = undefined; emitUi('serverState', { state: serverState, preset: SESSION_PRESET, port: OVERLAY_PORT }); }
 function disconnectLive() {
+  experienceEngine?.cancelAll('LIVE_DISCONNECTED');
+  clearGiftAggregation();
   if (liveConnection) { liveConnection.disconnect().catch(() => {}); liveConnection.removeAllListeners(); liveConnection = undefined; }
   tiktokConnected = false; liveConnectionState = 'disconnected'; sessionState = tiktokAuth?.status?.().connected ? 'authorized' : 'stopped'; liveState.connection = 'disconnected'; liveState.timestamp = Date.now(); emit('connection', { connected: false, username: liveUsername, reason: 'user' }, { source: 'system' });
 }
@@ -387,7 +434,8 @@ async function connectLive(username) {
   sessionState = 'starting'; liveUsername = normalized; liveConnectionState = 'searching'; liveState.username = `@${normalized}`; liveState.connection = 'searching'; emitUi('sessionState', { state: sessionState, preset: SESSION_PRESET, overlayRunning: overlayListening }); emitUi('connectionSearching', { username: normalized });
   liveConnection = new LirienLiveConnector({ maxReconnectAttempts: 8, reconnectDelayMs: 2500 });
   liveConnection.on('connecting', (data) => emitUi('connectionSearching', data));
-  liveConnection.on('reconnect', (data) => { liveConnectionState = 'searching'; emitUi('reconnect', data); });
+  liveConnection.on('reconnect', (data) => { liveConnectionState = 'searching'; liveState.connection = 'searching'; emit('reconnect', data, { source: 'system' }); emitUi('reconnect', data); });
+  liveConnection.on('connected', (data) => { if (!data?.reconnect) return; clearGiftAggregation(); tiktokConnected = true; liveConnectionState = 'connected'; liveState.connection = 'connected'; liveState.roomId = data.roomId || liveState.roomId; liveState.timestamp = Date.now(); emit('reconnect', { ...data, connected: true }, { source: 'system' }); emitUi('connection', { connected: true, roomId: data.roomId, username: normalized, reconnect: true }); emitUi('sessionState', { state: 'live', preset: SESSION_PRESET, overlayRunning: overlayListening, roomId: data.roomId }); });
   liveConnection.on('reconnectAttempt', (data) => emitUi('reconnectAttempt', data));
   liveConnection.on('chat', (data) => emit('chat', data, { source: 'tiktok' }));
   liveConnection.on('gift', emitGift);
@@ -396,7 +444,7 @@ async function connectLive(username) {
   liveConnection.on('share', (data) => emit('share', data, { source: 'tiktok' }));
   liveConnection.on('member', (data) => emit('member', data, { source: 'tiktok' }));
   liveConnection.on('viewers', (data) => emit('viewers', data, { source: 'tiktok' }));
-  liveConnection.on('streamEnd', () => { tiktokConnected = false; liveConnectionState = 'ended'; sessionState = 'stopped'; emit('streamEnd', {}); emitUi('sessionState', { state: sessionState, preset: SESSION_PRESET, overlayRunning: overlayListening }); });
+  liveConnection.on('streamEnd', () => { tiktokConnected = false; liveConnectionState = 'ended'; sessionState = 'stopped'; clearGiftAggregation(); emit('streamEnd', {}); emitUi('sessionState', { state: sessionState, preset: SESSION_PRESET, overlayRunning: overlayListening }); });
   liveConnection.on('error', (data) => { tiktokConnected = false; liveConnectionState = 'error'; sessionState = 'error'; liveState.connection = 'error'; emit('error', data, { source: 'tiktok' }); emitUi('connectionError', { message: data?.message || 'Error del conector LIVE', reason: 'error' }); });
   try {
     const state = await liveConnection.connect(normalized);
@@ -436,9 +484,25 @@ else {
     if (win.isMinimized()) win.restore();
     win.focus();
   });
-  app.whenReady().then(async () => { loadRuntimeSettings(); loadGiftConfig(); loadActionRules(); loadOverlayLayout(); music = createMusicController(runtimeSettings, (state) => { runtimeSettings = normalizeRuntimeSettings({ ...runtimeSettings, ...state, musicPlaying: state.musicPlaying }); emitUi('musicState', state); }); experienceEngine = createExperienceEngine({ cards: oracleCards, actions: actionRules, createAdvancedReading: createMaraOracleRuntime(oracleCards), interpretReading: aiInterpreter, getSettings: () => ({ durationMs: runtimeSettings.responseDuration * 1000, socialCooldownSec: runtimeSettings.eventCooldown, socialInviteRate: runtimeSettings.socialInviteRate, autoResponse: runtimeSettings.autoResponse, fanClubEnabled: runtimeSettings.fanClubEnabled, animationIntensity: runtimeSettings.animationIntensity, cardIntervalMs: runtimeSettings.cardIntervalMs, readingRecoveryMs: runtimeSettings.readingRecoveryMs }), onReading: applyExperienceReading, onReadingEnd: finishExperienceReading, onSocialResponse: applySocialResponse, speak: (text, speechOptions = {}) => { if (speechOptions.enabled === false || runtimeSettings.voice === 'silent') return undefined; music?.setDucked(true); emitUi('ttsStart', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); return tts.speak(text, { voice: runtimeSettings.voice, language: 'es', speed: runtimeSettings.ttsSpeed, volume: runtimeSettings.ttsVolume }).finally(() => { music?.setDucked(false); emitUi('ttsEnd', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); }); } }); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
+  app.whenReady().then(async () => { loadRuntimeSettings(); loadGiftConfig(); loadActionRules(); loadOverlayLayout(); music = createMusicController(runtimeSettings, (state) => { runtimeSettings = normalizeRuntimeSettings({ ...runtimeSettings, ...state, musicPlaying: state.musicPlaying }); emitUi('musicState', state); }); experienceEngine = createExperienceEngine({ cards: oracleCards, actions: actionRules, createAdvancedReading: createMaraOracleRuntime(oracleCards), interpretReading: aiInterpreter, getSettings: () => ({ durationMs: runtimeSettings.responseDuration * 1000, socialCooldownSec: runtimeSettings.eventCooldown, socialInviteRate: runtimeSettings.socialInviteRate, autoResponse: runtimeSettings.autoResponse, fanClubEnabled: runtimeSettings.fanClubEnabled, animationIntensity: runtimeSettings.animationIntensity, cardIntervalMs: runtimeSettings.cardIntervalMs, readingRecoveryMs: runtimeSettings.readingRecoveryMs, queueWaitTimeoutMs: runtimeSettings.queueWaitTimeoutMs, aiTimeoutMs: runtimeSettings.aiTimeoutMs, ttsTimeoutMs: runtimeSettings.ttsTimeoutMs, maxSessionMs: runtimeSettings.maxSessionMs }), onReading: applyExperienceReading, onReadingEnd: finishExperienceReading, onPresentationEnd: finishExperiencePresentation, onSessionChange: (session, previousState) => emitUi('sessionTransition', { sessionId: session.sessionId, from: previousState, to: session.state, at: session.updatedAt }), onSocialResponse: applySocialResponse, stopSpeaking: () => { activeTtsSessionId = undefined; tts.stop(); music?.setDucked(false); }, speak: (text, speechOptions = {}) => { if (speechOptions.enabled === false || runtimeSettings.voice === 'silent') return undefined; const sessionId = speechOptions.sessionId; activeTtsSessionId = sessionId; music?.setDucked(true); emitUi('ttsStart', { sessionId, music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); return tts.speak(text, { voice: runtimeSettings.voice, language: 'es', speed: runtimeSettings.ttsSpeed, volume: runtimeSettings.ttsVolume, signal: speechOptions.signal }).finally(() => { if (activeTtsSessionId !== sessionId) return; activeTtsSessionId = undefined; music?.setDucked(false); emitUi('ttsEnd', { sessionId, music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); }); } }); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
   ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: tts.status().available, tts: tts.status(), overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), verticalWindowSize: { width: 360, height: 640 }, outputResolution: '1080x1920', outputAspectRatio: '9:16', tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: tiktokAuth?.status?.() }));
   ipcMain.handle('mara:get-settings', () => runtimeSettings);
+  ipcMain.handle('mara:get-diagnostics', () => {
+    const shortHash = (value) => `usr_${createHash('sha256').update(String(value || 'unknown')).digest('hex').slice(0, 10)}`;
+    const engineState = experienceEngine?.getState?.() || {};
+    const manager = engineState.sessions || { counts: {}, sessions: [], transitions: [] };
+    const safeSession = (session) => ({ sessionId: session.sessionId, eventType: session.eventType, eventId: session.eventId ? `evt_${createHash('sha256').update(String(session.eventId)).digest('hex').slice(0, 12)}` : undefined, userId: session.userId ? shortHash(session.userId) : undefined, displayName: `Usuario ${shortHash(session.userId || session.sessionId)}`, state: session.state, queuePosition: session.queuePosition, createdAt: session.createdAt, startedAt: session.startedAt, finishedAt: session.finishedAt, errorCode: session.errorCode, result: session.result, aiStatus: session.aiStatus, aiDurationMs: session.aiDurationMs, ttsStatus: session.ttsStatus, ttsDurationMs: session.ttsDurationMs, ttsErrorCode: session.ttsErrorCode });
+    const sessionRows = (manager.sessions || []).map(safeSession);
+    const lastPresented = engineState.lastPresentedReading;
+    return {
+      generatedAt: Date.now(), eventStats: eventOrchestrator.snapshot(), sessionCounts: manager.counts || {},
+      activeSession: sessionRows.find((session) => ['ACTIVE', 'PROCESSING', 'SPEAKING'].includes(session.state)),
+      waiting: sessionRows.filter((session) => session.state === 'WAITING').sort((a, b) => (a.queuePosition || 0) - (b.queuePosition || 0)),
+      sessionsRecent: sessionRows.slice(0, 30), transitions: manager.transitions || [],
+      connectionErrors: connectionErrors.slice(0, 20), ttsActive: tts.status().active,
+      lastPresented: lastPresented ? { sessionId: lastPresented.sessionId, userId: lastPresented.userId ? shortHash(lastPresented.userId) : lastPresented.userKey ? shortHash(lastPresented.userKey) : undefined, displayedAt: lastPresented.presentedAt, cardCount: lastPresented.cards?.length || 0, aiStatus: lastPresented.aiStatus } : undefined,
+    };
+  });
   ipcMain.handle('mara:set-settings', (_event, settings) => { const next = saveRuntimeSettings(settings || {}); music?.setSettings(next); return { ok: true, settings: runtimeSettings }; });
   ipcMain.handle('mara:music-state', () => music?.getState() || normalizeMusicSettings(runtimeSettings));
   ipcMain.handle('mara:music-play', () => music?.play() || normalizeMusicSettings(runtimeSettings));
@@ -446,7 +510,7 @@ else {
   ipcMain.handle('mara:music-resume', () => music?.resume() || normalizeMusicSettings(runtimeSettings));
   ipcMain.handle('mara:music-stop', () => music?.stop() || normalizeMusicSettings(runtimeSettings));
   ipcMain.handle('mara:music-settings', (_event, settings) => { const next = music?.setSettings(settings || {}) || normalizeMusicSettings({ ...runtimeSettings, ...(settings || {}) }); saveRuntimeSettings({ ...runtimeSettings, ...next }); return next; });
-  ipcMain.handle('mara:test-tts', async () => { if (runtimeSettings.voice === 'silent') return { ok: false, error: 'El modo de voz está configurado como silencioso.' }; music?.setDucked(true); emitUi('ttsStart', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); try { return await tts.speak('Esta es una prueba de voz de LIRIEN.', { voice: runtimeSettings.voice, language: 'es', speed: runtimeSettings.ttsSpeed, volume: runtimeSettings.ttsVolume }); } finally { music?.setDucked(false); emitUi('ttsEnd', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); } });
+  ipcMain.handle('mara:test-tts', async () => { const engineState = experienceEngine?.getState?.() || {}; const eligibility = tts.canStartTestSpeech({ voice: runtimeSettings.voice, sessionActive: engineState.active || Boolean(activeTtsSessionId), queuedSessions: engineState.queueLength, ttsActive: tts.status().active }); if (!eligibility.ok) return eligibility; music?.setDucked(true); emitUi('ttsStart', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); try { return await tts.speak('Esta es una prueba de voz de LIRIEN.', { voice: runtimeSettings.voice, language: 'es', speed: runtimeSettings.ttsSpeed, volume: runtimeSettings.ttsVolume }); } finally { music?.setDucked(false); emitUi('ttsEnd', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); } });
   ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:open-vertical-window', async () => { const ok = await startOverlayServer(); return { ok: ok && openVerticalWindow(), verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), outputResolution: '1080x1920', outputAspectRatio: '9:16' }; });

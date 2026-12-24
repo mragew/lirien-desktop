@@ -11,16 +11,23 @@ function sanitizeText(value) {
 }
 
 function stop() {
-  if (activeProcess && !activeProcess.killed) {
-    try { activeProcess.kill(); } catch {}
-  }
+  const current = activeProcess;
   activeProcess = undefined;
+  if (current && !current.killed) {
+    try { current.kill(); } catch {}
+  }
   return { ok: true };
 }
 
 function normalizeVolume(value = 1) {
   const number = Number(value);
   return Number.isFinite(number) ? Math.max(0, Math.min(1, number)) : 1;
+}
+
+function canStartTestSpeech({ voice, sessionActive, queuedSessions, ttsActive } = {}) {
+  if (voice === 'silent') return { ok: false, error: 'El modo de voz está configurado como silencioso.' };
+  if (sessionActive || Number(queuedSessions) > 0 || ttsActive) return { ok: false, error: 'No se puede probar la voz mientras hay una lectura o reproducción activa.' };
+  return { ok: true };
 }
 
 function speak(text = DEFAULT_TEXT, options = {}) {
@@ -44,14 +51,31 @@ function speak(text = DEFAULT_TEXT, options = {}) {
       args = ['-v', options.language || 'es', '-s', String(options.speed || 155), '-a', String(Math.round(normalizeVolume(options.volume) * 200)), cleanText];
     }
 
-    activeProcess = spawn(command, args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    let child;
+    let settled = false;
     let errorText = '';
-    activeProcess.stderr?.on('data', (chunk) => { errorText += String(chunk); });
-    activeProcess.on('error', (error) => { activeProcess = undefined; resolve({ ok: false, error: error.message }); });
-    activeProcess.on('close', (code) => {
-      activeProcess = undefined;
-      resolve(code === 0 ? { ok: true, engine: command } : { ok: false, error: errorText.trim() || `El motor TTS terminó con código ${code}.` });
-    });
+    let abortListener;
+    const settle = (result) => {
+      if (settled) return;
+      settled = true;
+      if (options.signal && abortListener) options.signal.removeEventListener('abort', abortListener);
+      if (activeProcess === child) activeProcess = undefined;
+      resolve(result);
+    };
+    try {
+      child = spawn(command, args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+      activeProcess = child;
+      child.stderr?.on('data', (chunk) => { errorText += String(chunk).slice(0, 2000 - errorText.length); });
+      child.on('error', (error) => settle({ ok: false, error: String(error?.message || 'TTS_PROCESS_ERROR') }));
+      child.on('close', (code) => settle(code === 0 ? { ok: true, engine: command } : { ok: false, error: errorText.trim() || `El motor TTS terminó con código ${code}.` }));
+      if (options.signal) {
+        abortListener = () => { if (activeProcess === child) stop(); settle({ ok: false, error: 'TTS_CANCELLED' }); };
+        if (options.signal.aborted) abortListener();
+        else options.signal.addEventListener('abort', abortListener, { once: true });
+      }
+    } catch (error) {
+      settle({ ok: false, error: String(error?.message || 'TTS_SPAWN_FAILED') });
+    }
   });
 }
 
@@ -63,4 +87,4 @@ function status() {
   };
 }
 
-module.exports = { speak, stop, status, sanitizeText, normalizeVolume };
+module.exports = { speak, stop, status, sanitizeText, normalizeVolume, canStartTestSpeech };

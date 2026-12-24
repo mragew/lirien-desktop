@@ -24,7 +24,7 @@ declare global {
     tiktokAuth?: MaraTikTokAuthStatus;
     ai?: MaraAiStatus;
   }
-  interface MaraAiStatus { provider: "gemini" | "none" | "endpoint" | "injected"; model: string; configured: boolean; apiKeyConfigured?: boolean; secureStorage: boolean; error?: string; }
+  interface MaraAiStatus { provider: "gemini" | "none" | "endpoint" | "injected"; model: string; configured: boolean; apiKeyConfigured?: boolean; secureStorage: boolean; connectionState?: "unconfigured" | "configured" | "connected" | "auth_error" | "connection_error" | "rate_limited" | "service_unavailable"; error?: string; }
   interface MaraTikTokAuthStatus { configured: boolean; connected: boolean; pending?: boolean; state?: "unconfigured" | "ready" | "awaitingAuthorization" | "authorized"; username?: string; openId?: string; scope?: string; expiresAt?: number; refreshExpiresAt?: number; callbackUrl?: string; }
   interface MaraLiveEvent { type: string; data?: Record<string, unknown>; username?: string; timestamp: number; }
   interface MaraActionRule { id: string; name: string; type: string; enabled: boolean; giftId?: string; giftName?: string; cards: number; responseMode: "brief" | "extended" | "deep"; questionMode: "base" | "random"; priority: "null" | "low" | "medium" | "high" | "immediate"; queueMove: number; cooldownSec: number; animation: string; tts: boolean; immediate: boolean; threshold: number; }
@@ -38,6 +38,8 @@ declare global {
       configureAi?: (config: { apiKey: string; model?: string }) => Promise<{ ok: boolean; status: MaraAiStatus; error?: string }>;
       resetAi?: () => Promise<{ ok: boolean; status: MaraAiStatus }>;
       testAiConnection?: () => Promise<{ ok: boolean; status: MaraAiStatus; latencyMs?: number; error?: string; model?: string }>;
+      getAiModels?: () => Promise<{ ok: boolean; status: MaraAiStatus; models: Array<{ name: string; displayName: string; description: string }>; error?: string }>;
+      cancelAi?: () => Promise<{ ok: boolean; status: MaraAiStatus }>;
       testAi?: () => Promise<{ ok: boolean; status: MaraAiStatus; response: { fullText: string; shortText: string; advice: string; aiSource: string; aiStatus: string; aiLatencyMs?: number } }>;
       getSettings?: () => Promise<LirienRuntimeSettings>;
       setSettings?: (settings: LirienRuntimeSettings) => Promise<{ ok: boolean; settings: LirienRuntimeSettings }>;

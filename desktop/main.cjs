@@ -52,11 +52,12 @@ const defaultGiftConfig = {
 let giftConfig = { ...defaultGiftConfig };
 let actionRules = normalizeActionRules(defaultActionRules);
 let aiInterpreter;
-let aiConfig = { provider: 'gemini', model: 'gemini-2.0-flash', configured: false, secureStorage: false, error: undefined };
+let aiConfig = { provider: 'gemini', model: 'gemini-2.0-flash', configured: false, secureStorage: false, connectionState: 'unconfigured', error: undefined };
 function aiConfigFile() { return path.join(app.getPath('userData'), 'lirien-ai-config.json'); }
-function aiStatus() { return { ...aiConfig, apiKey: undefined, apiKeyConfigured: Boolean(aiConfig.configured) }; }
+function aiConnectionState(error) { if (!error) return aiConfig.configured ? 'connected' : 'unconfigured'; if (error === 'AI_HTTP_401' || error === 'AI_HTTP_403') return 'auth_error'; if (error === 'AI_HTTP_429') return 'rate_limited'; if (error.startsWith('AI_HTTP_5') || error === 'AI_TIMEOUT' || error === 'AI_CONNECTION_FAILED') return 'service_unavailable'; return 'connection_error'; }
+function aiStatus() { return { ...aiConfig, connectionState: aiConnectionState(aiConfig.error), apiKey: undefined, apiKeyConfigured: Boolean(aiConfig.configured) }; }
 function loadAiConfig() {
-  aiConfig = { provider: 'gemini', model: 'gemini-2.0-flash', configured: false, secureStorage: Boolean(safeStorage?.isEncryptionAvailable?.()), error: undefined };
+  aiConfig = { provider: 'gemini', model: 'gemini-2.0-flash', configured: false, secureStorage: Boolean(safeStorage?.isEncryptionAvailable?.()), connectionState: 'unconfigured', error: undefined };
   try {
     const saved = JSON.parse(fs.readFileSync(aiConfigFile(), 'utf8'));
     aiConfig.provider = saved.provider === 'gemini' ? 'gemini' : 'none';
@@ -78,7 +79,7 @@ function saveAiConfig(input = {}) {
   fs.mkdirSync(path.dirname(aiConfigFile()), { recursive: true });
   fs.writeFileSync(aiConfigFile(), JSON.stringify(payload, null, 2), { mode: 0o600 });
   aiInterpreter = createAiInterpreter({ providerName: 'gemini', model, apiKey });
-  aiConfig = { provider: 'gemini', model, configured: true, secureStorage: true, error: undefined };
+  aiConfig = { provider: 'gemini', model, configured: true, secureStorage: true, connectionState: 'configured', error: undefined };
   return { ok: true, status: aiStatus() };
 }
 function clearAiConfig() { try { fs.rmSync(aiConfigFile(), { force: true }); } catch {} aiInterpreter = createAiInterpreter({ providerName: 'gemini', model: aiConfig.model }); aiConfig = { ...aiConfig, configured: false, error: undefined }; return { ok: true, status: aiStatus() }; }
@@ -89,9 +90,14 @@ async function testAiResponse() {
 }
 async function testAiConnection() {
   const result = await aiInterpreter.checkConnection();
-  if (!result.ok) aiConfig = { ...aiConfig, error: result.error };
+  aiConfig = { ...aiConfig, error: result.ok ? undefined : result.error };
   return { ok: result.ok, status: aiStatus(), latencyMs: result.latencyMs, error: result.error, model: result.result?.displayName || aiConfig.model };
 }
+async function listAiModels() {
+  try { const models = await aiInterpreter.listModels(); aiConfig = { ...aiConfig, error: undefined }; return { ok: true, models, status: aiStatus() }; }
+  catch (error) { const safe = String(error?.message || 'AI_MODELS_FAILED').replace(/[^A-Z0-9_ -]/gi, '').slice(0, 80); aiConfig = { ...aiConfig, error: safe }; return { ok: false, models: [], status: aiStatus(), error: safe }; }
+}
+function cancelAiRequest() { aiInterpreter.cancel?.(); return { ok: true, status: aiStatus() }; }
 function normalizeGiftRule(rule = {}) {
   return {
     action: String(rule.action || 'LECTURA LIRIEN'),
@@ -493,6 +499,8 @@ else {
   ipcMain.handle('mara:ai-configure', (_event, input) => saveAiConfig(input || {}));
   ipcMain.handle('mara:ai-reset', () => clearAiConfig());
   ipcMain.handle('mara:ai-connection-test', () => testAiConnection());
+  ipcMain.handle('mara:ai-models', () => listAiModels());
+  ipcMain.handle('mara:ai-cancel', () => cancelAiRequest());
   ipcMain.handle('mara:ai-test', () => testAiResponse());
   ipcMain.handle('mara:get-settings', () => runtimeSettings);
   ipcMain.handle('mara:set-settings', (_event, settings) => { const next = saveRuntimeSettings(settings || {}); music?.setSettings(next); return { ok: true, settings: runtimeSettings }; });

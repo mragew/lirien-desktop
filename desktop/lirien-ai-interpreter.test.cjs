@@ -140,3 +140,67 @@ test('respuesta Gemini vacía o JSON inválido conserva fallback exacto', async 
   assert.equal(result.aiSource, 'fallback');
   assert.equal(result.fullText, 'Respuesta local segura');
 });
+
+test('lista únicamente modelos Gemini compatibles con generateContent', async () => {
+  const provider = createAiProvider({ providerName: 'gemini', apiKey: 'MODELS-SECRET', fetchImpl: async () => ({ ok: true, json: async () => ({ models: [
+    { name: 'models/gemini-supported', displayName: 'Supported', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/embedding-only', displayName: 'Embedding', supportedGenerationMethods: ['embedContent'] },
+  ] }) }) });
+  const models = await createAiInterpreter({ provider }).listModels();
+  assert.deepEqual(models.map((model) => model.name), ['gemini-supported']);
+});
+
+test('reintenta errores transitorios y no reintenta autenticación inválida', async () => {
+  let attempts = 0;
+  const provider = createAiProvider({ providerName: 'gemini', apiKey: 'RETRY-SECRET', maxRetries: 2, retryBaseMs: 0, fetchImpl: async () => {
+    attempts += 1;
+    if (attempts < 3) return { ok: false, status: 503 };
+    return { ok: true, json: async () => ({ name: 'models/gemini-test', supportedGenerationMethods: ['generateContent'] }) };
+  } });
+  const result = await createAiInterpreter({ provider, timeoutMs: 500 }).checkConnection();
+  assert.equal(result.ok, true);
+  assert.equal(attempts, 3);
+
+  let authAttempts = 0;
+  const authProvider = createAiProvider({ providerName: 'gemini', apiKey: 'AUTH-SECRET', maxRetries: 2, retryBaseMs: 0, fetchImpl: async () => { authAttempts += 1; return { ok: false, status: 401 }; } });
+  const authResult = await createAiInterpreter({ provider: authProvider, timeoutMs: 500 }).checkConnection();
+  assert.equal(authResult.error, 'AI_HTTP_401');
+  assert.equal(authAttempts, 1);
+});
+
+test('diagnósticos concurrentes comparten una sola petición', async () => {
+  let calls = 0;
+  const provider = createAiProvider({ providerName: 'gemini', apiKey: 'CONCURRENT-SECRET', fetchImpl: async () => { calls += 1; await wait(10); return { ok: true, json: async () => ({ name: 'models/gemini-test', supportedGenerationMethods: ['generateContent'] }) }; } });
+  const interpreter = createAiInterpreter({ provider, timeoutMs: 500 });
+  const [first, second] = await Promise.all([interpreter.checkConnection(), interpreter.checkConnection()]);
+  assert.equal(first.ok, true);
+  assert.equal(second.ok, true);
+  assert.equal(calls, 1);
+});
+
+test('cancelación externa termina la solicitud sin presentar Gemini como generado', async () => {
+  const controller = new AbortController();
+  const provider = createAiProvider({ providerName: 'gemini', apiKey: 'CANCEL-SECRET', fetchImpl: async (_url, options) => new Promise((resolve, reject) => {
+    options.signal.addEventListener('abort', () => { const error = new Error('aborted'); error.name = 'AbortError'; reject(error); }, { once: true });
+  }) });
+  const interpreter = createAiInterpreter({ provider, timeoutMs: 500 });
+  const pending = interpreter({ signal: controller.signal, fallback: { fullText: 'Respuesta local' } });
+  controller.abort();
+  const result = await pending;
+  assert.equal(result.aiSource, 'fallback');
+  assert.equal(result.aiStatus, 'fallback');
+});
+
+test('la petición de interpretación envía systemInstruction, contexto estructurado y límite de salida', async () => {
+  let request;
+  const provider = createAiProvider({ providerName: 'gemini', apiKey: 'CONTRACT-SECRET', model: 'gemini-test', fetchImpl: async (url, options) => {
+    request = { url, options };
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ fullText: 'Texto completo.', overlayText: 'Texto overlay.', shortText: 'Texto corto.', advice: 'Consejo.' }) }] } }] }) };
+  } });
+  const result = await createAiInterpreter({ provider, timeoutMs: 500 })({ job: { user: '@ana', question: '¿Qué observo?', giftId: 'rose-real' }, reading: { domain: 'oracle', spread: 'una-carta', cards: [{ name: 'El Origen', centralMeaning: 'raíz', position: 'presente', orientation: 'upright' }], warnings: ['No alterar la carta'] }, fallback: { fullText: 'local' } });
+  const body = JSON.parse(request.options.body);
+  assert.equal(result.aiSource, 'gemini');
+  assert.ok(body.systemInstruction.parts[0].text.includes('No inventes'));
+  assert.equal(JSON.parse(body.contents[0].parts[0].text).cards[0].position, 'presente');
+  assert.equal(body.generationConfig.maxOutputTokens, 700);
+});

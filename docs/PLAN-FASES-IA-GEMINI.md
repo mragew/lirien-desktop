@@ -75,6 +75,14 @@ Formalizar la petición de generación y conectar Gemini con el contrato existen
 - Existen pruebas de una, dos y tres cartas.
 - Existen pruebas de respuesta extensa, respuesta corta y JSON inválido.
 
+## Estado verificado de Fases 2 y 3
+
+Las Fases 2 y 3 fueron implementadas sobre `desktop/lirien-ai-interpreter.cjs`, sin crear una segunda infraestructura. Se añadieron la consulta filtrada de modelos compatibles con `generateContent`, estados sanitizados de diagnóstico, reintentos limitados para errores transitorios, cancelación con `AbortController`, deduplicación de diagnósticos concurrentes y el nuevo contrato de generación con `systemInstruction`, contexto estructurado y `maxOutputTokens`.
+
+También se añadieron los canales IPC `mara:ai-models` y `mara:ai-cancel`, junto con sus contratos en preload y TypeScript. Las Fases 2 y 3 están aprobadas por pruebas automatizadas simuladas. La prueba real contra Google todavía no se ha ejecutado porque requiere una API key válida del usuario.
+
+Las Fases 4 y 5 permanecen pendientes y no se consideran completadas.
+
 ## Fase 4 — Integración del flujo LIRIEN
 
 ### Objetivo

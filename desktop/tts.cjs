@@ -56,10 +56,11 @@ function createWindowsScript(text, options, mode = 'speak') {
   }
   return [
     'Option Explicit',
-    'Dim voice, token, i, description, lang, wantedVoice, wantedLanguage',
+    'Dim voice, token, i, description, lang, wantedVoice, wantedLanguage, foundSpanish',
     'Set voice = CreateObject("SAPI.SpVoice")',
     `wantedVoice = "${voice}"`,
     `wantedLanguage = "${language}"`,
+    'foundSpanish = False',
     'If wantedVoice <> "" And LCase(wantedVoice) <> "local" Then',
     '  For i = 0 To voice.GetVoices.Count - 1',
     '    Set token = voice.GetVoices.Item(i)',
@@ -73,8 +74,9 @@ function createWindowsScript(text, options, mode = 'speak') {
     '    On Error Resume Next',
     '    lang = token.GetAttribute("Language")',
     '    On Error GoTo 0',
-    '    If InStr(1, LCase(lang), "0c0a", 1) > 0 Or InStr(1, LCase(lang), "0a", 1) > 0 Then Set voice.Voice = token: Exit For',
+    '    If InStr(1, LCase(lang), "0c0a", 1) > 0 Or InStr(1, LCase(lang), "0a", 1) > 0 Then Set voice.Voice = token: foundSpanish = True: Exit For',
     '  Next',
+    '  If Not foundSpanish Then WScript.Echo "No hay una voz española instalada en Windows": WScript.Quit 3',
     'End If',
     `voice.Rate = ${Math.max(-10, Math.min(10, rate))}`,
     `voice.Volume = ${volume}`,

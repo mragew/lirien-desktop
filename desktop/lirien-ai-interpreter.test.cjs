@@ -90,3 +90,49 @@ test('pregunta normal usa el intérprete IA sin generar cartas y conserva usuari
   assert.equal(social[0].aiSource, 'gemini');
   assert.match(social[0].text, /Gemini responde/);
 });
+
+test('conexión Gemini válida usa GET y valida el nombre del modelo sin filtrar la clave', async () => {
+  let request;
+  const provider = createAiProvider({ providerName: 'gemini', apiKey: 'VALID-SECRET', model: 'gemini-test', fetchImpl: async (url, options) => {
+    request = { url, options };
+    return { ok: true, json: async () => ({ name: 'models/gemini-test', displayName: 'Gemini Test' }) };
+  } });
+  const result = await createAiInterpreter({ provider, timeoutMs: 500 }).checkConnection();
+  assert.equal(result.ok, true);
+  assert.equal(result.result.displayName, 'Gemini Test');
+  assert.equal(request.options.method, 'GET');
+  assert.match(request.url, /models%2Fgemini-test|models\/gemini-test/);
+  assert.doesNotMatch(JSON.stringify(result), /VALID-SECRET/);
+});
+
+test('clave Gemini inválida devuelve error HTTP sanitizado', async () => {
+  const provider = createAiProvider({ providerName: 'gemini', apiKey: 'INVALID-SECRET', fetchImpl: async () => ({ ok: false, status: 401, json: async () => ({ error: { message: 'invalid key' } }) }) });
+  const result = await createAiInterpreter({ provider, timeoutMs: 500 }).checkConnection();
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'AI_HTTP_401');
+  assert.doesNotMatch(JSON.stringify(result), /INVALID-SECRET/);
+});
+
+test('timeout de conexión no queda esperando indefinidamente', async () => {
+  const provider = createAiProvider({ providerName: 'gemini', apiKey: 'TIMEOUT-SECRET', fetchImpl: async () => new Promise(() => {}) });
+  const started = Date.now();
+  const result = await createAiInterpreter({ provider, timeoutMs: 30 }).checkConnection();
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'AI_TIMEOUT');
+  assert.ok(Date.now() - started < 200);
+});
+
+test('respuesta de conexión sin nombre de modelo se rechaza', async () => {
+  const provider = createAiProvider({ providerName: 'gemini', apiKey: 'EMPTY-SECRET', fetchImpl: async () => ({ ok: true, json: async () => ({}) }) });
+  const result = await createAiInterpreter({ provider, timeoutMs: 500 }).checkConnection();
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'AI_INVALID_MODEL_RESPONSE');
+});
+
+test('respuesta Gemini vacía o JSON inválido conserva fallback exacto', async () => {
+  const provider = createAiProvider({ providerName: 'gemini', apiKey: 'EMPTY-RESPONSE-SECRET', fetchImpl: async () => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'no es json válido' }] } }] }) }) });
+  const result = await createAiInterpreter({ provider, timeoutMs: 500 })({ fallback: { fullText: 'Respuesta local segura', overlayText: 'Carta local' } });
+  assert.equal(result.aiStatus, 'fallback');
+  assert.equal(result.aiSource, 'fallback');
+  assert.equal(result.fullText, 'Respuesta local segura');
+});

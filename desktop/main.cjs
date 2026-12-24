@@ -87,6 +87,11 @@ async function testAiResponse() {
   const response = await aiInterpreter({ job: { readingId: `ai-test:${Date.now()}`, domain: 'business', user: '@prueba', question: '¿Cómo está mi empresa según mis redes?', cards: 0, priority: 'low' }, reading: { domain: 'business', cards: [] }, fallback });
   return { ok: response.aiSource === 'gemini', status: aiStatus(), response: { fullText: response.fullText, shortText: response.shortText, advice: response.advice, aiSource: response.aiSource, aiStatus: response.aiStatus, aiLatencyMs: response.aiLatencyMs } };
 }
+async function testAiConnection() {
+  const result = await aiInterpreter.checkConnection();
+  if (!result.ok) aiConfig = { ...aiConfig, error: result.error };
+  return { ok: result.ok, status: aiStatus(), latencyMs: result.latencyMs, error: result.error, model: result.result?.displayName || aiConfig.model };
+}
 function normalizeGiftRule(rule = {}) {
   return {
     action: String(rule.action || 'LECTURA LIRIEN'),
@@ -487,6 +492,7 @@ else {
   ipcMain.handle('mara:ai-status', () => aiStatus());
   ipcMain.handle('mara:ai-configure', (_event, input) => saveAiConfig(input || {}));
   ipcMain.handle('mara:ai-reset', () => clearAiConfig());
+  ipcMain.handle('mara:ai-connection-test', () => testAiConnection());
   ipcMain.handle('mara:ai-test', () => testAiResponse());
   ipcMain.handle('mara:get-settings', () => runtimeSettings);
   ipcMain.handle('mara:set-settings', (_event, settings) => { const next = saveRuntimeSettings(settings || {}); music?.setSettings(next); return { ok: true, settings: runtimeSettings }; });

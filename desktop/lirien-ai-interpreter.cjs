@@ -54,6 +54,18 @@ function createGeminiProvider(options = {}) {
   return {
     name: 'gemini',
     status: () => ({ provider: 'gemini', configured: Boolean(apiKey), model, secure: true }),
+    async checkConnection() {
+      if (!apiKey || typeof fetchImpl !== 'function') throw new Error('AI_NOT_CONFIGURED');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}?key=${encodeURIComponent(apiKey)}`, { method: 'GET', signal: controller.signal });
+        if (!response.ok) throw new Error(`AI_HTTP_${response.status}`);
+        const payload = await response.json();
+        if (!payload?.name) throw new Error('AI_INVALID_MODEL_RESPONSE');
+        return { model: payload.name, displayName: payload.displayName || model };
+      } finally { clearTimeout(timer); }
+    },
     async interpret(input = {}) {
       if (!apiKey || typeof fetchImpl !== 'function') throw new Error('AI_NOT_CONFIGURED');
       const controller = new AbortController();
@@ -85,7 +97,7 @@ function createAiProvider(options = {}) {
       return (await response.json())?.response;
     } };
   }
-  return { name: 'disabled', status: () => ({ provider: 'none', configured: false, secure: true }), interpret: async () => { throw new Error('AI_NOT_CONFIGURED'); } };
+  return { name: 'disabled', status: () => ({ provider: 'none', configured: false, secure: true }), checkConnection: async () => { throw new Error('AI_NOT_CONFIGURED'); }, interpret: async () => { throw new Error('AI_NOT_CONFIGURED'); } };
 }
 
 function createAiInterpreter(options = {}) {
@@ -103,7 +115,11 @@ function createAiInterpreter(options = {}) {
     } catch {
       return { ...fallback, aiStatus: 'fallback', aiSource: 'fallback', aiLatencyMs: Date.now() - startedAt };
     }
-  }, { provider, getStatus: () => provider.status() });
+  }, { provider, getStatus: () => provider.status(), checkConnection: async () => {
+    const startedAt = Date.now();
+    try { const result = await Promise.race([Promise.resolve(typeof provider.checkConnection === 'function' ? provider.checkConnection() : Promise.reject(new Error('AI_CONNECTION_UNSUPPORTED'))), new Promise((_, reject) => setTimeout(() => reject(new Error('AI_TIMEOUT')), timeoutMs))]); return { ok: true, latencyMs: Date.now() - startedAt, result, status: provider.status() }; }
+    catch (error) { return { ok: false, latencyMs: Date.now() - startedAt, error: error?.message === 'AI_NOT_CONFIGURED' ? 'AI_NOT_CONFIGURED' : String(error?.message || 'AI_CONNECTION_FAILED').replace(/[^A-Z0-9_ -]/gi, ''), status: provider.status() }; }
+  } });
 }
 
 module.exports = { createAiProvider, createAiInterpreter, createGeminiProvider, cleanText, GEMINI_SCHEMA };

@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('maraDesktop', {
 	getAiStatus: () => ipcRenderer.invoke('mara:ai-status'),
 	configureAi: (config) => ipcRenderer.invoke('mara:ai-configure', config),
 	resetAi: () => ipcRenderer.invoke('mara:ai-reset'),
+	testAiConnection: () => ipcRenderer.invoke('mara:ai-connection-test'),
 	testAi: () => ipcRenderer.invoke('mara:ai-test'),
 	getSettings: () => ipcRenderer.invoke('mara:get-settings'),
   setSettings: (settings) => ipcRenderer.invoke('mara:set-settings', settings),

@@ -48,4 +48,24 @@ function giftRulesById(rules) {
   return Object.fromEntries(Object.values(normalizeActionRules(rules)).filter((rule) => rule.type === 'gift' && rule.giftId && rule.enabled && rule.cards > 0).map((rule) => [rule.giftId, rule]));
 }
 
-module.exports = { ACTION_TYPES, RESPONSE_MODES, PRIORITY_LEVELS, PRIORITY_RANK, defaultActionRules, normalizeAction, normalizeActionRules, giftRulesById };
+function managedGiftIds(rules) {
+  return new Set(Object.values(normalizeActionRules(rules)).filter((rule) => rule.type === 'gift' && rule.giftId).map((rule) => String(rule.giftId)));
+}
+
+function reconcileGiftConfig(config, rules, previousRules = {}) {
+  const next = { ...(config || {}) };
+  const managed = new Set([...managedGiftIds(previousRules), ...managedGiftIds(rules)]);
+  for (const giftId of managed) delete next[giftId];
+  return { ...next, ...giftRulesById(rules) };
+}
+
+function resolveGiftRule(giftId, config, rules) {
+  if (giftId == null || String(giftId) === '') return undefined;
+  const id = String(giftId);
+  const normalized = normalizeActionRules(rules);
+  const managed = Object.values(normalized).some((rule) => rule.type === 'gift' && String(rule.giftId || '') === id);
+  if (managed) return giftRulesById(normalized)[id];
+  return config?.[id];
+}
+
+module.exports = { ACTION_TYPES, RESPONSE_MODES, PRIORITY_LEVELS, PRIORITY_RANK, defaultActionRules, normalizeAction, normalizeActionRules, giftRulesById, reconcileGiftConfig, resolveGiftRule };

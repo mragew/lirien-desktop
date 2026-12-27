@@ -13,10 +13,22 @@ function isRecord(value) {
 
 function firstText(...values) {
   for (const value of values) {
+    if (typeof value !== 'string' && typeof value !== 'number') continue;
     const text = cleanText(value);
     if (text) return text;
   }
   return '';
+}
+
+function cardAdvice(card, domain) {
+  if (typeof card.advice === 'string') return firstText(card.advice, card.baseAdvice);
+  if (Array.isArray(card.advice)) {
+    const preferredKind = ['personal', 'business', 'relationships'].includes(domain) ? domain : 'base';
+    const preferred = card.advice.find((item) => isRecord(item) && item.kind === preferredKind && typeof item.text === 'string');
+    const base = card.advice.find((item) => isRecord(item) && item.kind === 'base' && typeof item.text === 'string');
+    return firstText(preferred?.text, base?.text, card.baseAdvice);
+  }
+  return firstText(card.baseAdvice);
 }
 
 function buildInterpretationPayload(input = {}) {
@@ -24,6 +36,8 @@ function buildInterpretationPayload(input = {}) {
   const job = isRecord(input.job) ? input.job : {};
   const reading = isRecord(input.reading) ? input.reading : {};
   const question = firstText(context.reason, job.question, reading.question, input.question);
+  const domain = firstText(reading.domain, context.domain);
+  const spread = firstText(reading.spread, context.spread);
   const rawCards = Array.isArray(reading.cardDetails)
     ? reading.cardDetails
     : Array.isArray(context.cards)
@@ -37,15 +51,25 @@ function buildInterpretationPayload(input = {}) {
       return name ? { name } : undefined;
     }
     if (!isRecord(card)) return undefined;
+    const cardData = isRecord(card.card) ? card.card : card;
+    const cardPosition = card.position;
+    const position = isRecord(cardPosition)
+      ? firstText(cardPosition.label, cardPosition.name, cardPosition.key)
+      : firstText(cardPosition);
+    const positionKey = isRecord(cardPosition) ? firstText(cardPosition.key) : '';
+    const positionRole = isRecord(cardPosition) ? firstText(cardPosition.role) : '';
     const allowed = {
-      name: firstText(card.name, card.title),
-      position: firstText(card.position, card.label),
-      meaning: firstText(card.meaning, card.centralMeaning),
-      advice: firstText(card.advice, card.baseAdvice),
+      name: firstText(cardData.name, cardData.title),
+      position: firstText(position, cardData.label),
+      positionKey,
+      positionRole,
+      orientation: firstText(card.orientation, cardData.orientation),
+      meaning: firstText(cardData.meaning, cardData.centralMeaning),
+      advice: cardAdvice(cardData, domain),
     };
     return Object.fromEntries(Object.entries(allowed).filter(([, value]) => value));
   }).filter(Boolean);
-  return { question, cards };
+  return { question, ...(domain ? { domain } : {}), ...(spread ? { spread } : {}), cards };
 }
 
 function createAiInterpreter(options = {}) {

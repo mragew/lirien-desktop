@@ -13,7 +13,9 @@ const { publicReadingPayload, publicOverlayState, publicEventData, publicActivit
 const { createGiftEmitter } = require('./gift-aggregation.cjs');
 const { createTtsPlaybackCoordinator } = require('./tts-playback.cjs');
 const { persistOverlayLayout } = require('./overlay-layout-store.cjs');
-const { defaultActionRules, normalizeAction, normalizeActionRules, giftRulesById } = require('./action-rules.cjs');
+const { defaultActionRules, normalizeAction, normalizeActionRules, reconcileGiftConfig, resolveGiftRule } = require('./action-rules.cjs');
+const { createGeminiProvider } = require('./gemini-provider.cjs');
+const { createGeminiCredentialStore } = require('./gemini-credentials.cjs');
 const { createMusicController, normalizeMusicSettings } = require('./music.cjs');
 const tts = require('./tts.cjs');
 const oracleCards = require('../client/src/data/mara-cards.json');
@@ -38,6 +40,8 @@ let experienceEngine;
 let giftEmitter;
 let ttsPlayback;
 let tiktokAuth;
+let geminiCredentialStore;
+let aiInterpreter;
 const defaultRuntimeSettings = { voice: 'local', responseMode: 'extended', responseDuration: 12, animationIntensity: 'standard', fanClubEnabled: true, autoResponse: true, eventCooldown: 4, socialInviteRate: 0.25, ttsSpeed: 155, ttsVolume: 0.85, cardIntervalMs: 1400, readingRecoveryMs: 700, queueWaitTimeoutMs: 300000, aiTimeoutMs: 10000, ttsTimeoutMs: 30000, maxSessionMs: 60000, musicEnabled: false, musicVolume: 0.18, musicDuckedVolume: 0.045, musicTrack: 'audio/lirien-mystic-business.mp3', musicLoop: true, musicPlaying: false };
 let runtimeSettings = { ...defaultRuntimeSettings };
 let music;
@@ -55,7 +59,6 @@ const defaultGiftConfig = {
 };
 let giftConfig = { ...defaultGiftConfig };
 let actionRules = normalizeActionRules(defaultActionRules);
-const aiInterpreter = process.env.LIRIEN_AI_ENDPOINT || process.env.LIRIEN_AI_API_KEY ? createAiInterpreter({ getTimeoutMs: () => runtimeSettings.aiTimeoutMs }) : undefined;
 function normalizeGiftRule(rule = {}) {
   return {
     action: String(rule.action || 'LECTURA LIRIEN'),
@@ -74,6 +77,7 @@ function loadGiftConfig() { try { giftConfig = normalizeGiftConfig({ ...defaultG
 function saveGiftConfig() { try { fs.mkdirSync(path.dirname(giftConfigFile()), { recursive: true }); fs.writeFileSync(giftConfigFile(), JSON.stringify(giftConfig, null, 2)); } catch {} }
 function actionRulesFile() { return path.join(app.getPath('userData'), 'lirien-action-rules.json'); }
 function loadActionRules() {
+  const previousRules = actionRules;
   try { actionRules = normalizeActionRules(JSON.parse(fs.readFileSync(actionRulesFile(), 'utf8'))); }
   catch {
     actionRules = normalizeActionRules(defaultActionRules);
@@ -83,7 +87,7 @@ function loadActionRules() {
       actionRules[`gift-${giftId}`] = normalizeAction({ ...rule, id: `gift-${giftId}`, name: rule.giftName || rule.action || `Regalo ${giftId}`, type: 'gift', giftId, responseMode: Number(rule.cards) >= 3 ? 'deep' : Number(rule.cards) === 2 ? 'extended' : 'brief' }, { id: `gift-${giftId}`, type: 'gift', giftId });
     }
   }
-  giftConfig = { ...giftConfig, ...giftRulesById(actionRules) };
+  giftConfig = reconcileGiftConfig(giftConfig, actionRules, previousRules);
 }
 function saveActionRules() { try { fs.mkdirSync(path.dirname(actionRulesFile()), { recursive: true }); fs.writeFileSync(actionRulesFile(), JSON.stringify(actionRules, null, 2)); } catch {} }
 function runtimeSettingsFile() { return path.join(app.getPath('userData'), 'lirien-settings.json'); }
@@ -247,7 +251,7 @@ function routeNormalizedEvent(event) {
     if (connectionErrors.length > 30) connectionErrors.length = 30;
   }
   updateState(event.type, event);
-  const rule = event.type === 'gift' && event.giftId != null ? giftConfig[String(event.giftId)] : undefined;
+  const rule = event.type === 'gift' && event.giftId != null ? resolveGiftRule(event.giftId, giftConfig, actionRules) : undefined;
   let experienceResult;
   try { experienceResult = experienceEngine?.handle(event, rule); }
   catch (error) {
@@ -491,6 +495,31 @@ else {
   });
   app.whenReady().then(async () => {
     loadRuntimeSettings(); loadGiftConfig(); loadActionRules(); loadOverlayLayout();
+    const environmentGeminiKey = String(process.env.LIRIEN_GEMINI_API_KEY || process.env.GEMINI_API_KEY || '').trim();
+    const clearGeminiKey = process.env.LIRIEN_GEMINI_CLEAR_API_KEY === '1';
+    const legacyGenericSettings = {
+      endpoint: String(process.env.LIRIEN_AI_ENDPOINT || '').trim(),
+      apiKey: String(process.env.LIRIEN_AI_API_KEY || '').trim(),
+      model: String(process.env.LIRIEN_AI_MODEL || '').trim(),
+    };
+    geminiCredentialStore = createGeminiCredentialStore({ app, safeStorage });
+    const geminiConfigured = geminiCredentialStore.initialize({ apiKey: environmentGeminiKey, clear: clearGeminiKey });
+    delete process.env.LIRIEN_GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.LIRIEN_GEMINI_CLEAR_API_KEY;
+    const providerMode = ['auto', 'gemini', 'generic'].includes(String(process.env.LIRIEN_AI_PROVIDER || '').toLowerCase()) ? String(process.env.LIRIEN_AI_PROVIDER || 'auto').toLowerCase() : 'auto';
+    const legacyGenericConfigured = Boolean(legacyGenericSettings.endpoint || legacyGenericSettings.apiKey);
+    delete process.env.LIRIEN_AI_API_KEY;
+    const useLegacyGeneric = providerMode === 'generic' || (providerMode === 'auto' && !geminiConfigured && !environmentGeminiKey && legacyGenericConfigured);
+    const getAiTimeoutMs = () => Math.max(25, runtimeSettings.aiTimeoutMs - 250);
+    if (useLegacyGeneric) {
+      aiInterpreter = createAiInterpreter({ ...legacyGenericSettings, getTimeoutMs: getAiTimeoutMs });
+    } else if (geminiConfigured || environmentGeminiKey || providerMode === 'gemini') {
+      const geminiProvider = createGeminiProvider({ getApiKey: () => geminiCredentialStore?.getApiKey() });
+      aiInterpreter = createAiInterpreter({ provider: geminiProvider, getTimeoutMs: getAiTimeoutMs });
+    } else {
+      aiInterpreter = undefined;
+    }
     music = createMusicController(runtimeSettings, (state) => {
       runtimeSettings = normalizeRuntimeSettings({ ...runtimeSettings, ...state, musicPlaying: state.musicPlaying });
       emitUi('musicState', state);
@@ -569,9 +598,9 @@ else {
   ipcMain.handle('mara:cancel-tiktok-auth', () => publicTikTokAuthStatus(tiktokAuth?.cancel?.() || {}));
   ipcMain.handle('mara:logout-tiktok', async () => { if (tiktokConnected) disconnectLive(); sessionState = 'idle'; return publicTikTokAuthStatus(await tiktokAuth.logout()); });
   ipcMain.handle('mara:get-gift-config', () => giftConfig);
-  ipcMain.handle('mara:set-gift-config', (_event, config) => { giftConfig = normalizeGiftConfig({ ...defaultGiftConfig, ...(config || {}) }); saveGiftConfig(); return { ok: true, config: giftConfig }; });
+  ipcMain.handle('mara:set-gift-config', (_event, config) => { giftConfig = reconcileGiftConfig(normalizeGiftConfig({ ...defaultGiftConfig, ...(config || {}) }), actionRules, actionRules); saveGiftConfig(); return { ok: true, config: giftConfig }; });
   ipcMain.handle('mara:get-action-rules', () => actionRules);
-  ipcMain.handle('mara:set-action-rules', (_event, rules) => { const next = normalizeActionRules(rules || {}); for (const key of Object.keys(actionRules)) delete actionRules[key]; Object.assign(actionRules, next); giftConfig = { ...giftConfig, ...giftRulesById(actionRules) }; saveActionRules(); saveGiftConfig(); return { ok: true, rules: actionRules }; });
+  ipcMain.handle('mara:set-action-rules', (_event, rules) => { const previous = actionRules; const next = normalizeActionRules(rules || {}); giftConfig = reconcileGiftConfig(giftConfig, next, previous); for (const key of Object.keys(actionRules)) delete actionRules[key]; Object.assign(actionRules, next); saveActionRules(); saveGiftConfig(); return { ok: true, rules: actionRules }; });
   ipcMain.handle('mara:get-overlay-layout', () => overlayLayout);
   ipcMain.handle('mara:set-overlay-layout', (_event, layout) => saveOverlayLayout(layout));
   ipcMain.handle('mara:get-gifts', async (_event, username) => {

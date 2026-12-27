@@ -45,7 +45,7 @@ function normalizeActionRules(input = {}) {
 }
 
 function giftRulesById(rules) {
-  return Object.fromEntries(Object.values(normalizeActionRules(rules)).filter((rule) => rule.type === 'gift' && rule.giftId && rule.enabled && rule.cards > 0).map((rule) => [rule.giftId, rule]));
+  return Object.fromEntries(Object.values(normalizeActionRules(rules)).filter((rule) => rule.type === 'gift' && rule.giftId && rule.enabled).map((rule) => [rule.giftId, rule]));
 }
 
 function managedGiftIds(rules) {

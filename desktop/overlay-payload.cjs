@@ -12,9 +12,9 @@ const PRIVATE_RENDERER_KEYS = new Set([
   'clientsecret', 'reasoning', 'prompt', 'context', 'chat',
 ]);
 const PUBLIC_RENDERER_KEYS = new Set([
-  'type', 'data', 'username', 'timestamp', 'version', 'connection', 'viewercount', 'followercount', 'queue', 'ticker', 'fanticker',
+  'type', 'data', 'reading', 'username', 'timestamp', 'version', 'connection', 'viewercount', 'followercount', 'queue', 'ticker', 'fanticker',
   'activeevent', 'activeuser', 'activegift', 'cards', 'readingtitle', 'readingtext', 'cardnames', 'cardsegments', 'readingsynthesis',
-  'readingadvice', 'gratitude', 'animation', 'readingactive', 'user', 'gift', 'giftname', 'state', 'count', 'repeatcount',
+  'readingadvice', 'gratitude', 'animation', 'readingactive', 'presentationactive', 'readingsequence', 'cardintervalms', 'carddurationms', 'user', 'gift', 'giftname', 'state', 'count', 'repeatcount',
   'repeatend', 'connected', 'configuredrule', 'kind', 'title', 'domain', 'spread', 'positions', 'queuelength', 'response',
   'shorttext', 'fulltext', 'overlaytext', 'advice', 'disclaimer', 'invitefollow', 'text', 'name', 'position', 'meaning',
   'configured', 'pending', 'expiresat', 'refreshexpiresat', 'eventtype', 'code', 'message', 'reason', 'preset', 'port',
@@ -111,6 +111,10 @@ function publicOverlayState(state = {}) {
     gratitude: cleanText(source.gratitude, 300),
     animation: safeAnimation(source.animation),
     readingActive: source.readingActive === true,
+    presentationActive: source.presentationActive === true,
+    readingSequence: safeCount(source.readingSequence, Number.MAX_SAFE_INTEGER),
+    cardIntervalMs: safeCount(source.cardIntervalMs, 10000),
+    cardDurationMs: safeCount(source.cardDurationMs, 60000),
     timestamp: safeTimestamp(source.timestamp),
   };
 }
@@ -261,7 +265,7 @@ function publicDiagnostics(snapshot = {}) {
       result: diagnosticStatus(session.result, statuses),
       aiStatus: diagnosticStatus(session.aiStatus, ['generated', 'fallback', 'local', 'provider', 'endpoint']),
       aiDurationMs: session.aiDurationMs == null ? undefined : safeCount(session.aiDurationMs, 180000),
-      ttsStatus: diagnosticStatus(session.ttsStatus, ['ok', 'failed', 'skipped', 'timeout', 'cancelled']),
+      ttsStatus: diagnosticStatus(session.ttsStatus, ['ok', 'active', 'completed', 'failed', 'skipped', 'timeout', 'cancelled']),
       ttsDurationMs: session.ttsDurationMs == null ? undefined : safeCount(session.ttsDurationMs, 180000),
       ttsErrorCode: cleanText(session.ttsErrorCode, 48).replace(/[^A-Z0-9_-]/gi, '') || undefined,
     };

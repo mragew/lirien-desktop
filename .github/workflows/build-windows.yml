@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
   push:
     tags:
-      - 'v*'
+      - "v*"
 
 jobs:
   build-windows:
     runs-on: windows-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,18 +25,25 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Type check
+        run: pnpm check
+      - name: Run tests
+        run: pnpm test
       - name: Build web app
         run: pnpm build:static
       - name: Package Windows installer
         run: pnpm exec electron-builder --win nsis --x64 --config electron-builder.yml --publish never
       - name: Create downloadable ZIP
         shell: pwsh
-        run: Compress-Archive -Path release/LIRIEN-Setup-1.0.4.exe -DestinationPath release/lirien-desktop-windows.zip -Force
+        run: |
+          $installers = @(Get-ChildItem -Path release -Filter 'LIRIEN-Setup-*.exe' -File)
+          if ($installers.Count -ne 1) { throw "Expected one LIRIEN installer, found $($installers.Count)." }
+          Compress-Archive -Path $installers[0].FullName -DestinationPath release/lirien-desktop-windows.zip -Force
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
         with:
           name: lirien-desktop-windows
           path: |
-            release/LIRIEN-Setup-1.0.4.exe
+            release/LIRIEN-Setup-*.exe
             release/lirien-desktop-windows.zip
           if-no-files-found: error

@@ -29,6 +29,10 @@ export type MaraOverlayState = {
   spread?: string;
   positions?: string[];
   readingActive?: boolean;
+  presentationActive?: boolean;
+  readingSequence?: number;
+  cardIntervalMs?: number;
+  cardDurationMs?: number;
   readingQueue?: number;
   animation: string;
   timestamp: number;
@@ -49,6 +53,10 @@ export const initialMaraOverlayState: MaraOverlayState = {
   activeUser: "@usuario",
   activeGift: "",
   cards: 0,
+  presentationActive: false,
+  readingSequence: 0,
+  cardIntervalMs: 1400,
+  cardDurationMs: 12000,
   readingTitle: "ESPERANDO LECTURA",
   readingText: "LIRIEN está lista para recibir preguntas, seguidores, tap tap acumulados y regalos configurados.",
   animation: "ambient",

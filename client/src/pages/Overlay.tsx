@@ -53,7 +53,7 @@ function useOverlayState(livePreview: boolean) {
         } catch { /* un evento inválido no debe romper el overlay */ }
       };
       source.onmessage = applyEvent;
-      ["ready", "reading", "readingEnd", "chat", "gift", "follow", "like", "share", "member", "viewers", "connection", "disconnect", "streamEnd"].forEach((eventName) => source?.addEventListener(eventName, applyEvent));
+      ["ready", "reading", "readingEnd", "readingPresentationEnd", "chat", "gift", "follow", "like", "share", "member", "viewers", "connection", "disconnect", "streamEnd"].forEach((eventName) => source?.addEventListener(eventName, applyEvent));
       source.onerror = load;
     }
     const timer = window.setInterval(load, 3000);
@@ -126,15 +126,27 @@ export default function Overlay({ preview = false, stateOverride, layout: layout
   const layout = layoutOverride || savedLayout;
   const card = useMemo(() => cardForState(state), [state.activeGift, state.readingTitle, state.timestamp]);
   const segments = state.cardSegments || [];
+  const presentationActive = state.presentationActive ?? state.readingActive ?? false;
   const [readingStep, setReadingStep] = useState(0);
   useEffect(() => {
     setReadingStep(0);
-    if (!state.readingActive || segments.length <= 1) return;
-    const timer = window.setInterval(() => setReadingStep((step) => Math.min(step + 1, segments.length)), 1100);
-    return () => window.clearInterval(timer);
-  }, [state.readingActive, state.timestamp, segments.length]);
+    if (!presentationActive || segments.length === 0) return;
+    let shown = 0;
+    let timer = 0;
+    const advance = () => {
+      const cardDurationMs = Math.max(0, Number(state.cardDurationMs ?? 1100));
+      const intervalMs = shown < segments.length - 1 ? Math.max(0, Number(state.cardIntervalMs ?? 0)) : 0;
+      timer = window.setTimeout(() => {
+        shown += 1;
+        setReadingStep(Math.min(shown, segments.length));
+        if (shown < segments.length) advance();
+      }, cardDurationMs + intervalMs);
+    };
+    advance();
+    return () => window.clearTimeout(timer);
+  }, [presentationActive, state.readingSequence, state.cardDurationMs, state.cardIntervalMs, segments.length]);
   const activeSegment = segments[Math.min(readingStep, Math.max(segments.length - 1, 0))];
-  const showingSummary = segments.length > 0 && (!state.readingActive || readingStep >= segments.length);
+  const showingSummary = segments.length > 0 && (!presentationActive || readingStep >= segments.length);
   const responseHeading = activeSegment && !showingSummary
     ? `CARTA ${Math.min(readingStep + 1, segments.length)} DE ${segments.length}`
     : oracleIdentity.responseLabel;
@@ -156,7 +168,11 @@ export default function Overlay({ preview = false, stateOverride, layout: layout
       </section>
       <section className="overlay-reading">
         <div className={`overlay-question ${selectedElement === "question" ? "editor-selected" : ""}`} data-editor-key="question" style={layoutStyle(layout.question)} onClick={(event) => select(event, "question")}><small>RESPONDIENDO A</small><strong>{state.activeUser}</strong><span>{state.activeEvent === "idle" ? "Vista previa del LIVE" : state.activeEvent}</span></div>
-        <div className={`overlay-card ${selectedElement === "card" ? "editor-selected" : ""}`} data-editor-key="card" style={layoutStyle(layout.card)} onClick={(event) => select(event, "card")}><img className="overlay-card-image" src={publicAsset(`assets/cards/${activeSegment?.name ? cardCatalog.find((item) => item.aliases.some((alias) => activeSegment.name.toUpperCase().includes(alias)))?.image || card.image : card.image}`)} alt={`Carta ${activeSegment?.name || card.title}`} onError={(event) => { event.currentTarget.src = publicAsset("assets/cards/01-el-origen.jpg"); }} /><span>{activeSegment ? (activeSegment.position || `CARTA ${Math.min(readingStep + 1, segments.length)}`) : state.cards ? `${state.cards} ${state.cards === 1 ? "CARTA" : "CARTAS"}` : "CARTA EN ESPERA"}</span><b>{activeSegment?.name || (state.cards ? card.title : "Se activa con un regalo")}</b></div>
+        <div className={`overlay-card ${selectedElement === "card" ? "editor-selected" : ""}`} data-editor-key="card" style={layoutStyle(layout.card)} onClick={(event) => select(event, "card")}>
+          {!(presentationActive && state.cards === 0) && <img className="overlay-card-image" src={publicAsset(`assets/cards/${activeSegment?.name ? cardCatalog.find((item) => item.aliases.some((alias) => activeSegment.name.toUpperCase().includes(alias)))?.image || card.image : card.image}`)} alt={`Carta ${activeSegment?.name || card.title}`} onError={(event) => { event.currentTarget.src = publicAsset("assets/cards/01-el-origen.jpg"); }} />}
+          <span>{presentationActive && state.cards === 0 ? "SIN CARTAS" : activeSegment ? (activeSegment.position || `CARTA ${Math.min(readingStep + 1, segments.length)}`) : state.cards ? `${state.cards} ${state.cards === 1 ? "CARTA" : "CARTAS"}` : "CARTA EN ESPERA"}</span>
+          <b>{presentationActive && state.cards === 0 ? "MENSAJE" : activeSegment?.name || (state.cards ? card.title : "Se activa con un regalo")}</b>
+        </div>
         <div className={`overlay-response ${selectedElement === "response" ? "editor-selected" : ""}`} data-editor-key="response" style={layoutStyle(layout.response)} onClick={(event) => select(event, "response")}><h2>{responseHeading}:</h2><p>{responseBody}</p>{showingSummary && state.gratitude && <small className="overlay-gratitude">{state.gratitude}</small>}</div>
       </section>
       <div className={`overlay-ticker ${selectedElement === "ticker" ? "editor-selected" : ""}`} data-editor-key="ticker" style={layoutStyle(layout.ticker)} onClick={(event) => select(event, "ticker")}><Sparkles size={14} /><span>{state.ticker}</span><i>EN VIVO</i></div>

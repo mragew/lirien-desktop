@@ -33,6 +33,25 @@ test('el payload público de lectura conserva solo los datos visuales necesarios
   }
 });
 
+test('el evento IPC reading conserva los datos consumidos por Home y sincroniza la presentación visual', () => {
+  const projected = safeRendererEventData({
+    type: 'reading',
+    data: {
+      reading: publicReadingPayload({ sessionId: 'private-session', user: '@ana', question: 'private-question', cards: [{ id: 'private-card', name: 'La Visión' }, { name: 'El Cliente' }], response: { fullText: 'Respuesta completa.', shortText: 'Respuesta breve.', cardSegments: [{ name: 'La Visión', position: 'Enfoque', meaning: 'Observa', advice: 'Define prioridad.' }], apiKey: 'private-key' } }),
+      state: publicOverlayState({ readingActive: true, presentationActive: true, cardIntervalMs: 1350, cardDurationMs: 12000, activeSessionId: 'private-session' }),
+    },
+  });
+  assert.equal(projected.type, 'reading');
+  assert.equal(projected.data.reading.cards.length, 2);
+  assert.equal(projected.data.reading.response.fullText, 'Respuesta completa.');
+  assert.equal(projected.data.reading.response.cardSegments[0].position, 'Enfoque');
+  assert.equal(projected.data.state.presentationActive, true);
+  assert.equal(projected.data.state.cardIntervalMs, 1350);
+  assert.equal(projected.data.state.cardDurationMs, 12000);
+  const serialized = JSON.stringify(projected);
+  for (const secret of ['private-session', 'private-question', 'private-card', 'private-key']) assert.equal(serialized.includes(secret), false);
+});
+
 test('el estado overlay aplica allowlist de campos visuales y omite preguntas, comentarios e IDs operativos', () => {
   const state = publicOverlayState({
     activeUser: '@ana', readingActive: true, viewerCount: 12, readingText: 'Respuesta pública', queue: ['@sofi'], cards: 3,
@@ -119,6 +138,8 @@ test('diagnósticos IPC hashean IDs de sesión y usuario y proyectan estados/cam
   assert.match(diagnostics.activeSession.userId, /^usr_[a-f0-9]{12}$/);
   assert.equal(diagnostics.activeSession.displayName.includes('private-alias'), false);
   assert.equal(diagnostics.sessionsRecent[0].ttsStatus, 'ok');
+  const ttsStatuses = publicDiagnostics({ sessionsRecent: [{ sessionId: 'active', ttsStatus: 'active' }, { sessionId: 'done', ttsStatus: 'completed' }] }).sessionsRecent.map((item) => item.ttsStatus);
+  assert.deepEqual(ttsStatuses, ['active', 'completed']);
   assert.equal(diagnostics.sessionCounts.EVIL, undefined);
   assert.equal(diagnostics.lastPresented.sessionId, diagnostics.transitions[0].sessionId);
   const serialized = JSON.stringify(diagnostics);

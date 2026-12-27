@@ -52,12 +52,12 @@ La aplicación expone el overlay en:
 
 ```text
 http://127.0.0.1:8790/lirien-overlay/index.html
+```
 
 Vista móvil:
 
 ```text
 http://127.0.0.1:8790/lirien-overlay/mobile.html
-```
 ```
 
 Los endpoints internos disponibles son:
@@ -68,14 +68,15 @@ GET /api/mara/state
 GET /api/mara/layout
 GET /api/mara/activity
 GET /api/mara/profile
-GET /api/mara/test-event?kind=rosita
+GET /api/mara/events
+POST /api/mara/test-event
 
-Las rutas equivalentes de identidad pública son `/api/lirien/health`, `/api/lirien/state`, `/api/lirien/layout` y `/api/lirien/test-event`. Las rutas MARA se conservan únicamente como aliases de compatibilidad.
+Las rutas equivalentes de identidad pública son `/api/lirien/health`, `/api/lirien/state`, `/api/lirien/layout`, `/api/lirien/events` y `/api/lirien/test-event`. Las rutas MARA se conservan únicamente como aliases de compatibilidad. El servidor escucha solo en loopback, no habilita CORS global y sus endpoints de lectura aceptan `GET`/`HEAD`.
 ```
 
 `/api/mara/state` devuelve la información del LIVE junto con `overlayRunning`, `liveConnectionState` y `eventStreamReady`.
 
-`/api/mara/test-event` permite probar localmente el flujo de chat, follows, taps, regalos y miembros antes de realizar la prueba con un LIVE real. El endpoint solo está disponible en el servidor local de la aplicación.
+`/api/mara/test-event` acepta exclusivamente un `POST` JSON desde un origen loopback de la misma instancia y limita el cuerpo a 4 KiB. Ejemplo desde la página servida por LIRIEN: `fetch('/api/lirien/test-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'rosita' }) })`. La respuesta confirma que el evento simulado se encoló; no acredita un evento TikTok real ni una lectura generada. La interfaz no inventa una lectura para esa prueba.
 
 ## Desarrollo y validación
 
@@ -84,6 +85,7 @@ Instala las dependencias con pnpm y ejecuta los comandos desde la raíz del repo
 ```bash
 pnpm install
 pnpm check
+pnpm test
 pnpm build:static
 pnpm desktop:dev
 ```
@@ -93,6 +95,8 @@ Para construir el instalador de Windows:
 ```bash
 pnpm desktop:build
 ```
+
+El workflow `.github/workflows/build-windows.yml` instala dependencias, ejecuta `pnpm check`, `pnpm test` y `pnpm build:static` antes de empaquetar NSIS x64. En `workflow_dispatch` o al subir un tag `v*`, carga el instalador y un ZIP como artefactos descargables; no crea un GitHub Release.
 
 Para una validación rápida del proceso Electron:
 
@@ -161,7 +165,7 @@ Antes de distribuir el instalador faltan las pruebas de aceptación en Windows, 
 
 ## Estado de publicación
 
-La implementación se trabaja sobre `mragew/lirien-desktop`, rama `main`, manteniendo la versión `1.0.4`. Antes de generar un nuevo instalador se deben completar `pnpm check`, `pnpm test`, `pnpm build:static`, `node --check desktop/main.cjs` y la prueba de aceptación del overlay en TikTok LIVE Studio.
+La implementación de esta corrección se trabaja en `mragew/lirien-desktop`, rama `fix/restore-gemini-controls`, manteniendo la versión `1.0.4`. La validación del código en Linux no sustituye una instalación, arranque ni prueba de overlay en Windows. El workflow produce un artefacto de CI, no una release de distribución.
 
 ## Propiedad y licencia
 

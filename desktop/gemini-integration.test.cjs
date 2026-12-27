@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { createGeminiProvider, GEMINI_INTERACTIONS_URL } = require('./gemini-provider.cjs');
+const { createGeminiProvider, GEMINI_INTERACTIONS_URL, extractGeminiText, buildGeminiInput } = require('./gemini-provider.cjs');
 const { createGeminiCredentialStore } = require('./gemini-credentials.cjs');
 const { createAiInterpreter, buildInterpretationPayload } = require('./lirien-ai-interpreter.cjs');
 const { createMaraOracleRuntime } = require('./mara-oracle-runtime.cjs');
@@ -127,6 +127,52 @@ test('envía Interactions API con modelo y store:false, y extrae solo texto de m
   assert.equal(body.store, false);
   assert.match(body.input, /El Origen/);
   assert.equal(body.input.includes('userId'), false);
+});
+
+test('rechaza output_text de interacciones fallidas/incompletas y limita el prompt a interpretación AGEW MARK', () => {
+  assert.equal(extractGeminiText({ status: 'failed', output_text: 'Texto parcial que no debe presentarse.' }), '');
+  assert.equal(extractGeminiText({ status: 'incomplete', output_text: 'Texto parcial.' }), '');
+  assert.equal(extractGeminiText({ status: 'cancelled', output_text: 'Texto cancelado.' }), '');
+  assert.equal(extractGeminiText({ status: 'completed', output_text: '  Respuesta completa.  ' }), 'Respuesta completa.');
+  const input = buildGeminiInput({ question: '¿Qué puedo organizar?', cards: [{ name: 'El Origen', meaning: 'inicio' }] });
+  assert.match(input, /LIRIEN.*AGEW MARK/);
+  assert.match(input, /AGEW NEWS.*ATTIRE AGEW.*Mr Agew Prod/);
+  assert.match(input, /interpretación simbólica/);
+  assert.doesNotMatch(input, /userId|sessionId|apiKey/);
+});
+
+test('regalo configurado por giftId con cero cartas responde sin invocar el runtime de cartas y conserva gratitud tras Gemini', async () => {
+  const rules = normalizeActionRules({
+    'gift-no-cards': { id: 'gift-no-cards', type: 'gift', giftId: 'real-gift-zero', giftName: 'Apoyo', enabled: true, cards: 0, cooldownSec: 0, tts: true },
+  });
+  const giftConfig = reconcileGiftConfig({}, rules);
+  const resolved = resolveGiftRule('real-gift-zero', giftConfig, rules);
+  assert.equal(resolved.cards, 0);
+  const readings = [];
+  const spoken = [];
+  let cardRuntimeCalls = 0;
+  const engine = createExperienceEngine({
+    cards: maraCards,
+    actions: rules,
+    durationMs: 0,
+    createAdvancedReading: () => { cardRuntimeCalls += 1; throw new Error('no debe seleccionar cartas'); },
+    interpretReading: async () => ({ fullText: 'La recomendación es ordenar primero la propuesta de valor.', shortText: 'Ordena la propuesta de valor.', aiStatus: 'generated', aiSource: 'provider' }),
+    onReading: (reading) => readings.push(reading),
+    speak: (text) => spoken.push(text),
+  });
+  try {
+    const result = engine.handle({ type: 'gift', user: 'Ariadna', userId: 'user-1', eventId: 'evt-1', gift: 'Apoyo', giftId: 'real-gift-zero' }, resolved);
+    assert.equal(result.queued, true);
+    await waitFor(() => readings.length === 1);
+    assert.equal(cardRuntimeCalls, 0);
+    assert.deepEqual(readings[0].cards, []);
+    assert.equal(readings[0].response.aiStatus, 'generated');
+    assert.match(readings[0].response.fullText, /Gracias por enviar este regalo/);
+    assert.match(readings[0].response.shortText, /Gracias por enviar este regalo/);
+    assert.match(spoken[0], /Gracias por enviar este regalo/);
+  } finally {
+    engine.reset();
+  }
 });
 
 test('lista modelos compatibles y valida acceso al modelo sin filtrar la API key en resultados', async () => {

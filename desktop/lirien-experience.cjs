@@ -40,6 +40,22 @@ function sanitizeResponseQuestion(value, question) {
   return value;
 }
 
+function preserveRequiredGratitude(response, gratitude) {
+  if (!gratitude) return response;
+  const append = (value) => {
+    const text = clean(value);
+    return text.includes(gratitude) ? text : clean(`${text} ${gratitude}`);
+  };
+  const sourceText = response.fullText || response.shortText || '';
+  return {
+    ...response,
+    gratitude,
+    fullText: append(sourceText),
+    shortText: append(response.shortText || sourceText),
+    overlayText: append(response.overlayText || sourceText),
+  };
+}
+
 function classifyComment(value) {
   const comment = clean(value);
   if (!comment) return { kind: 'empty', priority: 'null', usable: false };
@@ -196,6 +212,12 @@ function createExperienceEngine(options = {}) {
   }
 
   function buildText(job, selected) {
+    if (!selected.length) {
+      const user = clean(job.user) || 'esta persona';
+      const title = clean(job.title) || 'MENSAJE DE LIRIEN';
+      const fullText = `Este gesto acompaña el espacio de LIRIEN, ${user}. Si deseas explorar una idea o emprendimiento, comparte una pregunta concreta.`;
+      return { title, cardNames: '', cardSegments: [], gratitude: '', shortText: fullText, fullText, overlayText: fullText, advice: '' };
+    }
     const names = selected.map((card) => card.name).join(' · ');
     const meanings = selected.map((card) => clean(card.centralMeaning || card.baseAdvice)).join(' Luego, ');
     const advice = clean(selected.map((card) => card.baseAdvice || card.centralMeaning).join(' '));
@@ -292,8 +314,9 @@ function createExperienceEngine(options = {}) {
     try {
       sessions.transition(job.sessionId, 'PROCESSING', { timeoutMs: timeout('aiTimeoutMs', 10000) });
       currentJob.watchdogPhase = 'PROCESSING';
-      const advanced = createAdvancedReading ? createAdvancedReading(job.question || BASE_QUESTION, job.cards) : undefined;
-      const selectedEntries = advanced?.cards || chooseCards(job.cards).map((card) => ({ card, position: undefined, orientation: 'upright' }));
+      const requestedCardCount = Math.max(0, Math.min(3, Number(job.cards) || 0));
+      const advanced = requestedCardCount > 0 && createAdvancedReading ? createAdvancedReading(job.question || BASE_QUESTION, requestedCardCount) : undefined;
+      const selectedEntries = requestedCardCount === 0 ? [] : advanced?.cards || chooseCards(requestedCardCount).map((card) => ({ card, position: undefined, orientation: 'upright' }));
       const selected = selectedEntries.map((entry) => entry.card || entry);
       const baseResponse = advanced?.response
         ? {
@@ -307,7 +330,7 @@ function createExperienceEngine(options = {}) {
       const reading = { ...job, sessionId: job.sessionId, animationIntensity: settings().animationIntensity || 'standard', domain: advanced?.domain, spread: advanced?.spread, positions: advanced?.positions, focus: advanced?.focus, cautions: advanced?.cautions, cards: selected, cardDetails: selectedEntries, response, responseSource: 'local', queueLength: queue.length, active: true, sessionState: 'PROCESSING' };
       const emitReading = (finalResponse, aiStatus = 'local', aiTelemetry = {}) => {
         if (!ensureCurrent(job.sessionId, currentJob.controller)) return;
-        const safeResponse = sanitizeResponseQuestion(finalResponse, job.question);
+        const safeResponse = preserveRequiredGratitude(sanitizeResponseQuestion(finalResponse, job.question), response.gratitude);
         const finalReading = { ...reading, response: safeResponse, responseSource: aiStatus, sessionState: 'SPEAKING' };
         try {
           const previousPresentedId = presentationOpen ? presentedSessionId : undefined;
@@ -551,9 +574,10 @@ function createExperienceEngine(options = {}) {
       return enqueue({ ...commonJob(event, identity, action), kind: 'member', question: questionFor(identity, action, '¿Qué movimiento merece una mirada más profunda?'), cards: action.cards, animation: action.animation, title: action.name || 'QUIÉREME · FAN CLUB', deep: action.responseMode === 'deep', responseMode: action.responseMode, priority: action.priority || 'medium', queueMove: action.queueMove, immediate: action.immediate, tts: action.tts });
     }
     if (event.type === 'gift') {
-      if (event.giftId == null || !rule || rule.enabled === false || !Number(rule.cards)) return { handled: true, kind: 'gift', configured: false, cards: 0, reason: event.giftId == null ? 'missing-gift-id' : 'no-rule' };
+      const configuredCards = Number(rule?.cards);
+      if (event.giftId == null || !rule || rule.enabled === false || !Number.isInteger(configuredCards) || configuredCards < 0 || configuredCards > 3) return { handled: true, kind: 'gift', configured: false, cards: 0, reason: event.giftId == null ? 'missing-gift-id' : 'no-rule' };
       if (onCooldown(`gift:${event.giftId}:${identity.userKey}`, rule.cooldownSec)) return { handled: true, kind: 'gift', configured: true, suppressed: true };
-      return enqueue({ ...commonJob(event, identity, rule), kind: 'gift', gift: event.gift, giftId: event.giftId, question: questionFor(identity, rule, `¿Qué revela ${event.gift || 'este regalo'} sobre tu momento actual?`), cards: Number(rule.cards), queueMove: Number(rule.queueMove || 0), animation: rule.animation || 'rose', title: rule.action || rule.name || 'LECTURA LIRIEN', deep: rule.responseMode === 'deep' || Number(rule.cards) >= 3, responseMode: rule.responseMode, priority: rule.priority || defaultGiftPriority(event.gift || rule.giftName, rule), immediate: rule.immediate, tts: rule.tts });
+      return enqueue({ ...commonJob(event, identity, rule), kind: 'gift', gift: event.gift, giftId: event.giftId, question: questionFor(identity, rule, `¿Qué revela ${event.gift || 'este regalo'} sobre tu momento actual?`), cards: configuredCards, queueMove: Number(rule.queueMove || 0), animation: rule.animation || 'rose', title: rule.action || rule.name || 'LECTURA LIRIEN', deep: rule.responseMode === 'deep' || configuredCards >= 3, responseMode: rule.responseMode, priority: rule.priority || defaultGiftPriority(event.gift || rule.giftName, rule), immediate: rule.immediate, tts: rule.tts });
     }
     if (event.type === 'share') {
       const action = actionFor('share', { enabled: false, cards: 0, cooldownSec: 30 });

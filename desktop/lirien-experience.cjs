@@ -480,35 +480,6 @@ function createExperienceEngine(options = {}) {
       endActive(previous, 'CANCELLED', 'INTERRUPTED_BY_IMMEDIATE');
       if (activeJob) return { queued: true, active: true, queueLength: queue.length + 1, sessionId: normalizedJob.sessionId };
     } else {
-      const existingIndex = queue.findIndex((queuedJob) => queuedJob.userKey === normalizedJob.userKey);
-      if (existingIndex >= 0) {
-        const existing = queue[existingIndex];
-        const previousPriorityValue = priorityValue(existing.priority);
-        const incomingPriorityValue = priorityValue(normalizedJob.priority);
-        const mergedPriority = incomingPriorityValue >= previousPriorityValue ? normalizedJob.priority : existing.priority;
-        const incomingQueueMove = incomingPriorityValue >= previousPriorityValue ? Number(normalizedJob.queueMove) || 0 : 0;
-        const mergedJob = {
-          ...existing,
-          ...normalizedJob,
-          priority: mergedPriority,
-          cards: Math.max(Number(existing.cards) || 0, Number(normalizedJob.cards) || 0),
-          queueMove: incomingPriorityValue > previousPriorityValue
-            ? incomingQueueMove
-            : Math.max(Number(existing.queueMove) || 0, incomingQueueMove),
-          eventIds: [...new Set([...(existing.eventIds || []), ...(normalizedJob.eventIds || [])])],
-          enqueuedAt: existing.enqueuedAt,
-          sessionId: existing.sessionId,
-        };
-        queue[existingIndex] = mergedJob;
-        sessions.transition(normalizedJob.sessionId, 'CANCELLED', { errorCode: 'COALESCED_INTO_PENDING_SESSION', mergedIntoSessionId: existing.sessionId });
-        reorderQueue();
-        const moveForCurrentTier = incomingPriorityValue > previousPriorityValue
-          ? incomingQueueMove
-          : incomingPriorityValue === previousPriorityValue ? normalizedJob.queueMove : 0;
-        applyQueueMove(mergedJob, moveForCurrentTier);
-        processNext();
-        return { queued: true, active: Boolean(activeJob), queueLength: queue.length + (activeJob ? 1 : 0), sessionId: existing.sessionId, coalesced: true };
-      }
       queue.push(normalizedJob);
       sessions.transition(normalizedJob.sessionId, 'WAITING', { timeoutMs: timeout('queueWaitTimeoutMs', 120000) });
       reorderQueue();

@@ -2,25 +2,38 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEven
 import { Check, Eye, EyeOff, Gauge, Lock, Maximize2, RotateCcw, Save, Sparkles, Undo2, Redo2, ZoomIn, ZoomOut } from "lucide-react";
 import Overlay from "./Overlay";
 import { initialMaraOverlayState } from "../mara-state";
-import { defaultOverlayLayout, mergeOverlayLayout, type OverlayLayout, type OverlayLayoutItem, type OverlayLayoutKey, saveOverlayLayout } from "../overlay-layout";
+import { defaultOverlayLayout, firstEditableOverlayKey, isOverlayLayoutApplySuccess, mergeOverlayLayout, readOverlayLayout, type OverlayLayout, type OverlayLayoutItem, type OverlayLayoutKey, saveOverlayLayout } from "../overlay-layout";
 
 const keys: OverlayLayoutKey[] = ["brand", "hero", "question", "card", "response", "ticker", "fanTicker", "footer"];
 const zoomPresets = [25, 50, 75, 100];
 function clone(layout: OverlayLayout) { return JSON.parse(JSON.stringify(layout)) as OverlayLayout; }
 
 export default function OverlayEditor() {
-  const [layout, setLayout] = useState<OverlayLayout>(clone(defaultOverlayLayout));
+  const [layout, setLayout] = useState<OverlayLayout>(() => mergeOverlayLayout(readOverlayLayout()));
   const [history, setHistory] = useState<OverlayLayout[]>([]);
   const [future, setFuture] = useState<OverlayLayout[]>([]);
-  const [selected, setSelected] = useState<OverlayLayoutKey>("hero");
+  const [selected, setSelected] = useState<OverlayLayoutKey>(firstEditableOverlayKey);
   const [applied, setApplied] = useState(false);
+  const [applyError, setApplyError] = useState("");
   const [zoom, setZoom] = useState(50);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ pointerId: number; x: number; y: number; panX: number; panY: number } | null>(null);
   const item = layout[selected];
 
-  useEffect(() => { window.maraDesktop?.getOverlayLayout?.().then((saved) => { if (saved) setLayout(mergeOverlayLayout(saved)); }); }, []);
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const saved = await window.maraDesktop?.getOverlayLayout?.();
+        if (active && saved) setLayout(mergeOverlayLayout(saved));
+      } catch {
+        if (active) setApplyError("No se pudo leer el layout guardado por LIRIEN Desktop; se muestra el respaldo local.");
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, []);
 
   const update = (field: keyof OverlayLayoutItem, value: number | boolean | string) => {
     if (item.locked && field !== "locked") return;
@@ -28,11 +41,37 @@ export default function OverlayEditor() {
     setFuture([]);
     setLayout((previous) => ({ ...previous, [selected]: { ...previous[selected], [field]: value } }));
     setApplied(false);
+    setApplyError("");
   };
-  const undo = () => { const previous = history.at(-1); if (!previous) return; setFuture((current) => [clone(layout), ...current]); setLayout(previous); setHistory((current) => current.slice(0, -1)); setApplied(false); };
-  const redo = () => { const next = future[0]; if (!next) return; setHistory((current) => [...current, clone(layout)]); setLayout(next); setFuture((current) => current.slice(1)); setApplied(false); };
-  const resetSelected = () => { if (item.locked) return; setHistory((previous) => [...previous.slice(-29), clone(layout)]); setFuture([]); setLayout((previous) => ({ ...previous, [selected]: { ...defaultOverlayLayout[selected] } })); setApplied(false); };
-  const apply = async () => { saveOverlayLayout(layout); const result = await window.maraDesktop?.setOverlayLayout?.(layout); if (result?.layout) setLayout(mergeOverlayLayout(result.layout)); setApplied(true); };
+  const undo = () => { const previous = history.at(-1); if (!previous) return; setFuture((current) => [clone(layout), ...current]); setLayout(previous); setHistory((current) => current.slice(0, -1)); setApplied(false); setApplyError(""); };
+  const redo = () => { const next = future[0]; if (!next) return; setHistory((current) => [...current, clone(layout)]); setLayout(next); setFuture((current) => current.slice(1)); setApplied(false); setApplyError(""); };
+  const resetSelected = () => { if (item.locked) return; setHistory((previous) => [...previous.slice(-29), clone(layout)]); setFuture([]); setLayout((previous) => ({ ...previous, [selected]: { ...defaultOverlayLayout[selected] } })); setApplied(false); setApplyError(""); };
+  const apply = async () => {
+    setApplied(false);
+    setApplyError("");
+    let localSaved = false;
+    try { saveOverlayLayout(layout); localSaved = true; } catch { /* el guardado principal sigue siendo responsabilidad de Desktop */ }
+    const saveInDesktop = window.maraDesktop?.setOverlayLayout;
+    if (typeof saveInDesktop !== "function") {
+      setApplyError(localSaved
+        ? "El layout quedó guardado solo en este navegador. Abre el editor dentro de LIRIEN Desktop para aplicarlo al overlay de producción."
+        : "No se detectó LIRIEN Desktop y tampoco se pudo guardar el respaldo local.");
+      return;
+    }
+    try {
+      const result = await saveInDesktop(layout);
+      if (!isOverlayLayoutApplySuccess(result)) {
+        setApplyError("LIRIEN Desktop no confirmó el guardado. Los cambios siguen como locales.");
+        return;
+      }
+      const normalized = mergeOverlayLayout(result.layout);
+      setLayout(normalized);
+      try { saveOverlayLayout(normalized); } catch { /* el guardado de Desktop ya fue confirmado */ }
+      setApplied(true);
+    } catch {
+      setApplyError("No se pudo guardar el layout en LIRIEN Desktop. Los cambios siguen como locales.");
+    }
+  };
   const fitToScreen = () => {
     const viewport = viewportRef.current;
     if (!viewport) return;
@@ -63,6 +102,7 @@ export default function OverlayEditor() {
   return <main className="overlay-editor-page">
     <header className="editor-header"><div><span className="eyebrow">LIRIEN DESKTOP · 1.0.4</span><h1>Editor visual del overlay</h1><p>La misma escena vertical que utilizarán Control Room, Browser Source y TikTok LIVE Studio.</p></div><div className="editor-header-status"><span className="editor-status-dot" /> {applied ? "CAMBIOS APLICADOS" : "CAMBIOS LOCALES"}</div></header>
     <div className="editor-notice"><Sparkles size={15} /> Selecciona un elemento, ajusta sus propiedades y aplica el layout. La identidad AGEW MARK/LIRIEN y los elementos críticos permanecen protegidos.</div>
+    {applyError && <div className="editor-notice" role="alert">{applyError}</div>}
     <div className="editor-layout">
       <aside className="editor-sidebar">
         <div className="editor-panel-title"><div><span className="eyebrow">EDITOR DEL OVERLAY</span><h2>Elementos</h2></div><Eye size={17} /></div>

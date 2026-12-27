@@ -2,7 +2,6 @@ const { app, BrowserWindow, ipcMain, shell, safeStorage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
-const { createHash } = require('node:crypto');
 const { normalizeEvent } = require('./event-normalizer.cjs');
 const { createEventOrchestrator } = require('./event-orchestrator.cjs');
 const { createTikTokAuth } = require('./tiktok-auth.cjs');
@@ -10,7 +9,10 @@ const { LirienLiveConnector } = require('./live-connector.cjs');
 const { createExperienceEngine } = require('./lirien-experience.cjs');
 const { createMaraOracleRuntime } = require('./mara-oracle-runtime.cjs');
 const { createAiInterpreter } = require('./lirien-ai-interpreter.cjs');
-const { publicReadingPayload, publicOverlayState, publicEventData, publicSocialResponsePayload, safeRendererEventData, publicOverlayError } = require('./overlay-payload.cjs');
+const { publicReadingPayload, publicOverlayState, publicEventData, publicActivityPayload, publicOverlayLayout, publicSocialResponsePayload, publicTikTokAuthStatus, publicDiagnostics, safeRendererEventData, publicOverlayError } = require('./overlay-payload.cjs');
+const { createGiftEmitter } = require('./gift-aggregation.cjs');
+const { createTtsPlaybackCoordinator } = require('./tts-playback.cjs');
+const { persistOverlayLayout } = require('./overlay-layout-store.cjs');
 const { defaultActionRules, normalizeAction, normalizeActionRules, giftRulesById } = require('./action-rules.cjs');
 const { createMusicController, normalizeMusicSettings } = require('./music.cjs');
 const tts = require('./tts.cjs');
@@ -33,24 +35,14 @@ const SESSION_PRESET = 'lirien-vertical-1080x1920';
 let presetState = 'ready';
 let serverState = 'stopped';
 let experienceEngine;
-let activeTtsSessionId;
+let giftEmitter;
+let ttsPlayback;
 let tiktokAuth;
 const defaultRuntimeSettings = { voice: 'local', responseMode: 'extended', responseDuration: 12, animationIntensity: 'standard', fanClubEnabled: true, autoResponse: true, eventCooldown: 4, socialInviteRate: 0.25, ttsSpeed: 155, ttsVolume: 0.85, cardIntervalMs: 1400, readingRecoveryMs: 700, queueWaitTimeoutMs: 300000, aiTimeoutMs: 10000, ttsTimeoutMs: 30000, maxSessionMs: 60000, musicEnabled: false, musicVolume: 0.18, musicDuckedVolume: 0.045, musicTrack: 'audio/lirien-mystic-business.mp3', musicLoop: true, musicPlaying: false };
 let runtimeSettings = { ...defaultRuntimeSettings };
 let music;
-const giftRepeatBuffer = new Map();
-const giftCooldowns = new Map();
 const overlayClients = new Set();
 const OVERLAY_PORT = 8790;
-const GIFT_COOLDOWN_MS = 4000;
-const GIFT_AGGREGATION_TTL_MS = 10000;
-function pruneGiftAggregation(now = Date.now()) {
-  for (const [key, aggregate] of giftRepeatBuffer) if (now - Number(aggregate.updatedAt || now) > GIFT_AGGREGATION_TTL_MS) giftRepeatBuffer.delete(key);
-  for (const [key, until] of giftCooldowns) if (until <= now) giftCooldowns.delete(key);
-  while (giftRepeatBuffer.size > 1000) giftRepeatBuffer.delete(giftRepeatBuffer.keys().next().value);
-  while (giftCooldowns.size > 5000) giftCooldowns.delete(giftCooldowns.keys().next().value);
-}
-function clearGiftAggregation() { giftRepeatBuffer.clear(); giftCooldowns.clear(); }
 const connectionModes = new Set(['server', 'fallback']);
 let connectionMode = 'server';
 const defaultGiftConfig = {
@@ -145,23 +137,38 @@ function overlayLayoutLimits(key) {
   if (key === 'footer') limits.height = { min: 12, max: 30 };
   return limits;
 }
-function clampOverlayLayoutItem(item, key) {
-  const limits = overlayLayoutLimits(key);
-  for (const field of Object.keys(limits)) {
-    const value = Number(item[field]);
-    if (!Number.isFinite(value)) continue;
-    item[field] = Math.max(limits[field].min, Math.min(limits[field].max, value));
-  }
-  item.limits = limits;
-  return item;
-}
 function mergeOverlayLayoutItem(item, key, saved = {}) {
-  const merged = clampOverlayLayoutItem({ ...item, ...(saved || {}) }, key);
-  if (item.critical) { merged.critical = true; merged.locked = true; }
+  const source = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  const limits = overlayLayoutLimits(key);
+  const merged = { ...item, limits };
+  for (const [field, range] of Object.entries(limits)) {
+    const value = source[field];
+    if (typeof value === 'number' && Number.isFinite(value)) merged[field] = Math.max(range.min, Math.min(range.max, value));
+  }
+  if (typeof source.tone === 'number' && Number.isFinite(source.tone)) merged.tone = Math.max(-180, Math.min(180, source.tone));
+  for (const field of ['visible', 'active', 'animationEnabled']) if (typeof source[field] === 'boolean') merged[field] = source[field];
+  if (typeof source.locked === 'boolean') merged.locked = source.locked;
+  if (['left', 'center', 'right'].includes(source.textAlign)) merged.textAlign = source.textAlign;
+  if (['top', 'center', 'bottom'].includes(source.verticalAlign)) merged.verticalAlign = source.verticalAlign;
+  if (['transparent', 'panel', 'violet', 'cyan'].includes(source.background)) merged.background = source.background;
+  merged.critical = item.critical === true;
+  if (merged.critical) merged.locked = true;
   return merged;
 }
-function loadOverlayLayout() { try { const saved = JSON.parse(fs.readFileSync(overlayLayoutFile(), 'utf8')); overlayLayout = Object.fromEntries(Object.entries(defaultOverlayLayout).map(([key, item]) => [key, mergeOverlayLayoutItem(item, key, saved[key])])); } catch {} }
-function saveOverlayLayout(next) { overlayLayout = Object.fromEntries(Object.entries(defaultOverlayLayout).map(([key, item]) => [key, mergeOverlayLayoutItem(item, key, next?.[key])])); try { fs.mkdirSync(path.dirname(overlayLayoutFile()), { recursive: true }); fs.writeFileSync(overlayLayoutFile(), JSON.stringify(overlayLayout, null, 2)); } catch {} return overlayLayout; }
+function loadOverlayLayout() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(overlayLayoutFile(), 'utf8'));
+    const saved = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    overlayLayout = Object.fromEntries(Object.entries(defaultOverlayLayout).map(([key, item]) => [key, mergeOverlayLayoutItem(item, key, saved[key])]));
+  } catch {}
+}
+function saveOverlayLayout(next) {
+  const source = next && typeof next === 'object' && !Array.isArray(next) ? next : {};
+  const nextLayout = Object.fromEntries(Object.entries(defaultOverlayLayout).map(([key, item]) => [key, mergeOverlayLayoutItem(item, key, source[key])]));
+  if (!persistOverlayLayout(overlayLayoutFile(), nextLayout)) return { ok: false, error: 'No se pudo guardar el layout en este dispositivo.' };
+  overlayLayout = nextLayout;
+  return { ok: true, layout: overlayLayout };
+}
 
 const liveState = {
   version: '1.0.4', connection: 'waiting', username: '@mragew.games', roomId: undefined,
@@ -252,8 +259,8 @@ function routeNormalizedEvent(event) {
     liveState.ticker = `REGALO RECIBIDO · ${event.gift || 'Regalo TikTok'} · sin regla configurada`;
     liveState.activity = [{ type: event.type, user: event.user, gift: event.gift || '', action: 'Evento recibido · sin cartas', cards: 0, state: 'Registrado', timestamp: Date.now() }, ...liveState.activity].slice(0, 12);
   }
-  const publicData = publicEventData(event);
-  const payload = { type: event.type, data: publicData, username: liveUsername, timestamp: event.timestamp };
+  const publicData = publicEventData({ ...event, ...(event.type === 'gift' ? { cards: Number(rule?.cards) || 0, configuredRule: Boolean(rule && rule.enabled !== false) } : {}) });
+  const payload = safeRendererEventData({ type: event.type, data: publicData, username: liveUsername, timestamp: event.timestamp });
   for (const client of overlayClients) {
     try { client.write(`event: ${event.type}\ndata: ${JSON.stringify(payload)}\n\n`); } catch { overlayClients.delete(client); }
   }
@@ -261,7 +268,11 @@ function routeNormalizedEvent(event) {
 }
 function emitNormalized(event) { return eventOrchestrator.dispatch(event, routeNormalizedEvent); }
 function broadcastOverlayState(type, data = {}) {
-  const payload = { type, data: { ...data, state: publicOverlayState(liveState) }, username: liveUsername, timestamp: Date.now() };
+  let publicData = {};
+  if (type === 'reading') publicData = { reading: publicReadingPayload(data.reading || {}) };
+  else if (type === 'socialResponse') publicData = { response: publicSocialResponsePayload(data.response || {}) };
+  else if (type === 'readingEnd') publicData = { queueLength: Math.max(0, Math.min(10000, Math.floor(Number(data.queueLength) || 0))) };
+  const payload = safeRendererEventData({ type, data: { ...publicData, state: publicOverlayState(liveState) }, username: liveUsername, timestamp: Date.now() });
   for (const client of overlayClients) { try { client.write(`event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`); } catch { overlayClients.delete(client); } }
   if (isWindowAlive()) win.webContents.send('mara:event', payload);
 }
@@ -339,26 +350,20 @@ function emit(type, data = {}, options = {}) {
   }
 }
 function emitUi(type, data = {}) {
-  if (isWindowAlive()) win.webContents.send('mara:event', { type, data: safeRendererEventData(data), username: liveUsername, timestamp: Date.now() });
+  const projectedData = type === 'tiktokAuth'
+    ? publicTikTokAuthStatus(data)
+    : data && typeof data === 'object' && data.auth
+      ? { ...data, auth: publicTikTokAuthStatus(data.auth) }
+      : data;
+  if (isWindowAlive()) win.webContents.send('mara:event', safeRendererEventData({ type, data: projectedData, username: liveUsername, timestamp: Date.now() }));
 }
-function emitGift(data) {
-  pruneGiftAggregation();
-  const gift = normalizeEvent('gift', data, { source: 'tiktok' });
-  return eventOrchestrator.dispatch(gift, (receivedGift) => {
-    const aggregationUser = receivedGift.userId || receivedGift.user || 'unknown';
-    const bufferKey = `${aggregationUser}:${receivedGift.giftId ?? receivedGift.gift}`;
-    const currentTime = Date.now();
-    const previous = giftRepeatBuffer.get(bufferKey) || { count: 0 };
-    const aggregate = { count: previous.count + receivedGift.repeatCount, updatedAt: currentTime };
-    if (!receivedGift.repeatEnd) { giftRepeatBuffer.set(bufferKey, aggregate); return; }
-    giftRepeatBuffer.delete(bufferKey);
-    const eventKey = `${aggregationUser}:${receivedGift.giftId ?? receivedGift.gift}`;
-    if ((giftCooldowns.get(eventKey) || 0) > currentTime) return;
-    giftCooldowns.set(eventKey, currentTime + GIFT_COOLDOWN_MS);
-    pruneGiftAggregation(currentTime);
-    routeNormalizedEvent({ ...receivedGift, repeatCount: aggregate.count, count: aggregate.count, timestamp: currentTime });
-  });
-}
+giftEmitter = createGiftEmitter({
+  normalize: (data, receivedAt) => normalizeEvent('gift', data, { source: 'tiktok', timestamp: receivedAt }),
+  dispatch: (event, handler) => eventOrchestrator.dispatch(event, handler),
+  route: routeNormalizedEvent,
+});
+function clearGiftAggregation() { giftEmitter?.clear(); }
+function emitGift(data) { return giftEmitter(data); }
 function simulateEvent(kind) {
   const testUsers = { chat: '@sofi.yang', follow: '@nuevo.seguidor', taps: '@usuario.activo', rosita: '@carlosm', quiereMe: '@sofi.yang', corazonCoreano: '@luisortiz', rosquilla: '@mariana', corazonManos: '@valentina' };
   const gift = kind === 'rosita' ? 'Rosita' : kind === 'quiereMe' ? 'Quiéreme' : kind === 'rosquilla' ? 'Rosquilla' : kind === 'corazonManos' ? 'Corazón con las manos' : undefined;
@@ -388,12 +393,12 @@ function startOverlayServer() {
     overlayServer = http.createServer((request, response) => {
     response.setHeader('X-LIRIEN-Version', APP_VERSION);
     const requestUrl = new URL(request.url || '/', `http://127.0.0.1:${OVERLAY_PORT}`);
-    if (requestUrl.pathname === '/api/mara/state' || requestUrl.pathname === '/api/lirien/state') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ...publicOverlayState(liveState), version: APP_VERSION, username: `@${liveUsername}`, connection: liveConnectionState, overlayRunning: overlayListening, overlayError: publicOverlayError(overlayError), liveConnectionState, eventStreamReady, preset: SESSION_PRESET, presetState, serverState, serverPort: OVERLAY_PORT, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html` })); return; }
-    if (requestUrl.pathname === '/api/mara/layout' || requestUrl.pathname === '/api/lirien/layout') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(overlayLayout)); return; }
-    if (requestUrl.pathname === '/api/mara/activity' || requestUrl.pathname === '/api/lirien/activity') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(liveState.activity || [])); return; }
+    if (requestUrl.pathname === '/api/mara/state' || requestUrl.pathname === '/api/lirien/state') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(publicOverlayState(liveState))); return; }
+    if (requestUrl.pathname === '/api/mara/layout' || requestUrl.pathname === '/api/lirien/layout') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(publicOverlayLayout(overlayLayout))); return; }
+    if (requestUrl.pathname === '/api/mara/activity' || requestUrl.pathname === '/api/lirien/activity') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(publicActivityPayload(liveState.activity))); return; }
     if (requestUrl.pathname === '/api/mara/profile' || requestUrl.pathname === '/api/lirien/profile') { response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ name: 'LIRIEN Principal', version: APP_VERSION, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html` })); return; }
     if (requestUrl.pathname === '/api/mara/health' || requestUrl.pathname === '/api/lirien/health') { const assets = assetStatus(); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify({ ok: serverState === 'ready' && !overlayError && assets.index && assets.hologram && assets.cardsReady, preset: SESSION_PRESET, presetState, serverState, serverPort: OVERLAY_PORT, overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: overlayListening, overlayError: publicOverlayError(overlayError), liveConnectionState, eventStreamReady, assets })); return; }
-    if (requestUrl.pathname === '/api/mara/events' || requestUrl.pathname === '/api/lirien/events') { response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-store', Connection: 'keep-alive', 'Access-Control-Allow-Origin': '*' }); response.write(`event: ready\ndata: ${JSON.stringify({ type: 'ready', data: { version: APP_VERSION, state: publicOverlayState(liveState) } })}\n\n`); overlayClients.add(response); request.on('close', () => overlayClients.delete(response)); return; }
+    if (requestUrl.pathname === '/api/mara/events' || requestUrl.pathname === '/api/lirien/events') { response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-store', Connection: 'keep-alive', 'Access-Control-Allow-Origin': '*' }); response.write(`event: ready\ndata: ${JSON.stringify(safeRendererEventData({ type: 'ready', data: { version: APP_VERSION, state: publicOverlayState(liveState) }, timestamp: Date.now() }))}\n\n`); overlayClients.add(response); request.on('close', () => overlayClients.delete(response)); return; }
     if (requestUrl.pathname === '/api/mara/test-event' || requestUrl.pathname === '/api/lirien/test-event') { const kind = requestUrl.searchParams.get('kind') || 'chat'; const result = simulateEvent(kind); response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); response.end(JSON.stringify(result)); return; }
     let relativePath = decodeURIComponent(requestUrl.pathname);
     if (relativePath === '/' || relativePath === '/mara-overlay' || relativePath === '/mara-overlay/' || relativePath === '/mara-overlay/index.html' || relativePath === '/lirien-overlay' || relativePath === '/lirien-overlay/' || relativePath === '/lirien-overlay/index.html' || relativePath === '/lirien-overlay/mobile.html') relativePath = '/index.html';
@@ -484,24 +489,62 @@ else {
     if (win.isMinimized()) win.restore();
     win.focus();
   });
-  app.whenReady().then(async () => { loadRuntimeSettings(); loadGiftConfig(); loadActionRules(); loadOverlayLayout(); music = createMusicController(runtimeSettings, (state) => { runtimeSettings = normalizeRuntimeSettings({ ...runtimeSettings, ...state, musicPlaying: state.musicPlaying }); emitUi('musicState', state); }); experienceEngine = createExperienceEngine({ cards: oracleCards, actions: actionRules, createAdvancedReading: createMaraOracleRuntime(oracleCards), interpretReading: aiInterpreter, getSettings: () => ({ durationMs: runtimeSettings.responseDuration * 1000, socialCooldownSec: runtimeSettings.eventCooldown, socialInviteRate: runtimeSettings.socialInviteRate, autoResponse: runtimeSettings.autoResponse, fanClubEnabled: runtimeSettings.fanClubEnabled, animationIntensity: runtimeSettings.animationIntensity, cardIntervalMs: runtimeSettings.cardIntervalMs, readingRecoveryMs: runtimeSettings.readingRecoveryMs, queueWaitTimeoutMs: runtimeSettings.queueWaitTimeoutMs, aiTimeoutMs: runtimeSettings.aiTimeoutMs, ttsTimeoutMs: runtimeSettings.ttsTimeoutMs, maxSessionMs: runtimeSettings.maxSessionMs }), onReading: applyExperienceReading, onReadingEnd: finishExperienceReading, onPresentationEnd: finishExperiencePresentation, onSessionChange: (session, previousState) => emitUi('sessionTransition', { sessionId: session.sessionId, from: previousState, to: session.state, at: session.updatedAt }), onSocialResponse: applySocialResponse, stopSpeaking: () => { activeTtsSessionId = undefined; tts.stop(); music?.setDucked(false); }, speak: (text, speechOptions = {}) => { if (speechOptions.enabled === false || runtimeSettings.voice === 'silent') return undefined; const sessionId = speechOptions.sessionId; activeTtsSessionId = sessionId; music?.setDucked(true); emitUi('ttsStart', { sessionId, music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); return tts.speak(text, { voice: runtimeSettings.voice, language: 'es', speed: runtimeSettings.ttsSpeed, volume: runtimeSettings.ttsVolume, signal: speechOptions.signal }).finally(() => { if (activeTtsSessionId !== sessionId) return; activeTtsSessionId = undefined; music?.setDucked(false); emitUi('ttsEnd', { sessionId, music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); }); } }); tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi }); const auth = tiktokAuth.load(); sessionState = auth.connected ? 'authorized' : 'idle'; eventStreamReady = true; createWindow(); await startOverlayServer(); setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000); });
-  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: tts.status().available, tts: tts.status(), overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), verticalWindowSize: { width: 360, height: 640 }, outputResolution: '1080x1920', outputAspectRatio: '9:16', tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: tiktokAuth?.status?.() }));
+  app.whenReady().then(async () => {
+    loadRuntimeSettings(); loadGiftConfig(); loadActionRules(); loadOverlayLayout();
+    music = createMusicController(runtimeSettings, (state) => {
+      runtimeSettings = normalizeRuntimeSettings({ ...runtimeSettings, ...state, musicPlaying: state.musicPlaying });
+      emitUi('musicState', state);
+    });
+    ttsPlayback = createTtsPlaybackCoordinator({
+      tts,
+      getSettings: () => runtimeSettings,
+      getExperienceState: () => {
+        const state = experienceEngine?.getState?.() || {};
+        return { active: state.active, activeSession: state.activeSession, queue: state.queue, queueLength: state.queueLength };
+      },
+      music,
+      emit: emitUi,
+    });
+    experienceEngine = createExperienceEngine({
+      cards: oracleCards,
+      actions: actionRules,
+      createAdvancedReading: createMaraOracleRuntime(oracleCards),
+      interpretReading: aiInterpreter,
+      getSettings: () => ({ durationMs: runtimeSettings.responseDuration * 1000, socialCooldownSec: runtimeSettings.eventCooldown, socialInviteRate: runtimeSettings.socialInviteRate, autoResponse: runtimeSettings.autoResponse, fanClubEnabled: runtimeSettings.fanClubEnabled, animationIntensity: runtimeSettings.animationIntensity, cardIntervalMs: runtimeSettings.cardIntervalMs, readingRecoveryMs: runtimeSettings.readingRecoveryMs, queueWaitTimeoutMs: runtimeSettings.queueWaitTimeoutMs, aiTimeoutMs: runtimeSettings.aiTimeoutMs, ttsTimeoutMs: runtimeSettings.ttsTimeoutMs, maxSessionMs: runtimeSettings.maxSessionMs }),
+      onReading: applyExperienceReading,
+      onReadingEnd: finishExperienceReading,
+      onPresentationEnd: finishExperiencePresentation,
+      onSessionChange: (session, previousState) => emitUi('sessionTransition', { sessionId: session.sessionId, from: previousState, to: session.state, at: session.updatedAt }),
+      onSocialResponse: applySocialResponse,
+      stopSpeaking: () => ttsPlayback?.stop(),
+      speak: (text, speechOptions = {}) => {
+        if (speechOptions.enabled === false || runtimeSettings.voice === 'silent') return undefined;
+        return ttsPlayback.speakReading(text, { sessionId: speechOptions.sessionId, signal: speechOptions.signal });
+      },
+    });
+    tiktokAuth = createTikTokAuth({ app, shell, safeStorage, emit: emitUi });
+    const auth = tiktokAuth.load();
+    sessionState = auth.connected ? 'authorized' : 'idle';
+    eventStreamReady = true;
+    createWindow();
+    await startOverlayServer();
+    setInterval(() => { tiktokAuth?.refreshIfNeeded?.().catch((error) => emitUi('tiktokAuthError', { message: error?.message || 'No se pudo renovar la autorización de TikTok.' })); }, 60 * 1000);
+  });
+  ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: tts.status().available, tts: tts.status(), overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), verticalWindowSize: { width: 360, height: 640 }, outputResolution: '1080x1920', outputAspectRatio: '9:16', tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: publicTikTokAuthStatus(tiktokAuth?.status?.() || {}) }));
   ipcMain.handle('mara:get-settings', () => runtimeSettings);
   ipcMain.handle('mara:get-diagnostics', () => {
-    const shortHash = (value) => `usr_${createHash('sha256').update(String(value || 'unknown')).digest('hex').slice(0, 10)}`;
     const engineState = experienceEngine?.getState?.() || {};
     const manager = engineState.sessions || { counts: {}, sessions: [], transitions: [] };
-    const safeSession = (session) => ({ sessionId: session.sessionId, eventType: session.eventType, eventId: session.eventId ? `evt_${createHash('sha256').update(String(session.eventId)).digest('hex').slice(0, 12)}` : undefined, userId: session.userId ? shortHash(session.userId) : undefined, displayName: `Usuario ${shortHash(session.userId || session.sessionId)}`, state: session.state, queuePosition: session.queuePosition, createdAt: session.createdAt, startedAt: session.startedAt, finishedAt: session.finishedAt, errorCode: session.errorCode, result: session.result, aiStatus: session.aiStatus, aiDurationMs: session.aiDurationMs, ttsStatus: session.ttsStatus, ttsDurationMs: session.ttsDurationMs, ttsErrorCode: session.ttsErrorCode });
-    const sessionRows = (manager.sessions || []).map(safeSession);
+    const sessionRows = manager.sessions || [];
     const lastPresented = engineState.lastPresentedReading;
-    return {
+    return publicDiagnostics({
       generatedAt: Date.now(), eventStats: eventOrchestrator.snapshot(), sessionCounts: manager.counts || {},
       activeSession: sessionRows.find((session) => ['ACTIVE', 'PROCESSING', 'SPEAKING'].includes(session.state)),
       waiting: sessionRows.filter((session) => session.state === 'WAITING').sort((a, b) => (a.queuePosition || 0) - (b.queuePosition || 0)),
       sessionsRecent: sessionRows.slice(0, 30), transitions: manager.transitions || [],
-      connectionErrors: connectionErrors.slice(0, 20), ttsActive: tts.status().active,
-      lastPresented: lastPresented ? { sessionId: lastPresented.sessionId, userId: lastPresented.userId ? shortHash(lastPresented.userId) : lastPresented.userKey ? shortHash(lastPresented.userKey) : undefined, displayedAt: lastPresented.presentedAt, cardCount: lastPresented.cards?.length || 0, aiStatus: lastPresented.aiStatus } : undefined,
-    };
+      connectionErrors: connectionErrors.slice(0, 20), ttsActive: ttsPlayback?.status?.().active || false,
+      lastPresented: lastPresented ? { sessionId: lastPresented.sessionId, userId: lastPresented.userId || lastPresented.userKey, displayedAt: lastPresented.presentedAt, cardCount: lastPresented.cards?.length || 0 } : undefined,
+    });
   });
   ipcMain.handle('mara:set-settings', (_event, settings) => { const next = saveRuntimeSettings(settings || {}); music?.setSettings(next); return { ok: true, settings: runtimeSettings }; });
   ipcMain.handle('mara:music-state', () => music?.getState() || normalizeMusicSettings(runtimeSettings));
@@ -510,7 +553,8 @@ else {
   ipcMain.handle('mara:music-resume', () => music?.resume() || normalizeMusicSettings(runtimeSettings));
   ipcMain.handle('mara:music-stop', () => music?.stop() || normalizeMusicSettings(runtimeSettings));
   ipcMain.handle('mara:music-settings', (_event, settings) => { const next = music?.setSettings(settings || {}) || normalizeMusicSettings({ ...runtimeSettings, ...(settings || {}) }); saveRuntimeSettings({ ...runtimeSettings, ...next }); return next; });
-  ipcMain.handle('mara:test-tts', async () => { const engineState = experienceEngine?.getState?.() || {}; const eligibility = tts.canStartTestSpeech({ voice: runtimeSettings.voice, sessionActive: engineState.active || Boolean(activeTtsSessionId), queuedSessions: engineState.queueLength, ttsActive: tts.status().active }); if (!eligibility.ok) return eligibility; music?.setDucked(true); emitUi('ttsStart', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); try { return await tts.speak('Esta es una prueba de voz de LIRIEN.', { voice: runtimeSettings.voice, language: 'es', speed: runtimeSettings.ttsSpeed, volume: runtimeSettings.ttsVolume }); } finally { music?.setDucked(false); emitUi('ttsEnd', { music: music?.getState(), ttsVolume: runtimeSettings.ttsVolume }); } });
+  ipcMain.handle('mara:test-tts', async () => ttsPlayback?.test?.() || { ok: false, error: 'El servicio TTS no está inicializado.' });
+  ipcMain.handle('mara:cancel-test-tts', () => ttsPlayback?.cancelTest?.() || { ok: false, error: 'El servicio TTS no está inicializado.' });
   ipcMain.handle('mara:start-overlay', async () => { const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:restart-overlay', async () => { stopOverlayServer(); const ok = await startOverlayServer(); return { overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, overlayRunning: ok && overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, preset: SESSION_PRESET }; });
   ipcMain.handle('mara:open-vertical-window', async () => { const ok = await startOverlayServer(); return { ok: ok && openVerticalWindow(), verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), outputResolution: '1080x1920', outputAspectRatio: '9:16' }; });
@@ -518,18 +562,18 @@ else {
   ipcMain.handle('mara:connect-live', async (_event, username) => { try { return await connectLive(username); } catch (error) { const message = error?.message || 'No se pudo conectar al LIVE.'; emitUi('connectionError', { message, reason: isOfflineError(error) ? 'offline' : 'error' }); return { connected: false, error: message }; } });
   ipcMain.handle('mara:disconnect-live', () => { disconnectLive(); return { connected: false, sessionState }; });
   ipcMain.handle('mara:set-connection-mode', (_event, mode) => { connectionMode = connectionModes.has(String(mode)) ? String(mode) : 'fallback'; return { ok: true, connectionMode }; });
-  ipcMain.handle('mara:tiktok-auth-status', () => tiktokAuth?.status?.() || { configured: false, connected: false });
-  ipcMain.handle('mara:configure-tiktok-auth', (_event, credentials) => { try { return { ok: true, auth: tiktokAuth.saveConfig(credentials) }; } catch (error) { return { ok: false, error: error?.message || 'No se pudieron guardar las credenciales de TikTok.', auth: tiktokAuth.status() }; } });
-  ipcMain.handle('mara:reset-tiktok-auth-config', () => { try { return { ok: true, auth: tiktokAuth.clearConfig() }; } catch (error) { return { ok: false, error: error?.message || 'No se pudieron restablecer las credenciales de TikTok.', auth: tiktokAuth.status() }; } });
-  ipcMain.handle('mara:start-tiktok-auth', async () => { try { return await tiktokAuth.start(); } catch (error) { const message = error?.message || 'No se pudo iniciar la autorización de TikTok.'; emitUi('tiktokAuthError', { message }); return { ok: false, error: message, auth: tiktokAuth.status() }; } });
-  ipcMain.handle('mara:cancel-tiktok-auth', () => tiktokAuth?.cancel?.() || { configured: false, connected: false });
-  ipcMain.handle('mara:logout-tiktok', async () => { if (tiktokConnected) disconnectLive(); sessionState = 'idle'; return tiktokAuth.logout(); });
+  ipcMain.handle('mara:tiktok-auth-status', () => publicTikTokAuthStatus(tiktokAuth?.status?.() || {}));
+  ipcMain.handle('mara:configure-tiktok-auth', (_event, credentials) => { try { return { ok: true, auth: publicTikTokAuthStatus(tiktokAuth.saveConfig(credentials)) }; } catch (error) { return { ok: false, error: error?.message || 'No se pudieron guardar las credenciales de TikTok.', auth: publicTikTokAuthStatus(tiktokAuth.status()) }; } });
+  ipcMain.handle('mara:reset-tiktok-auth-config', () => { try { return { ok: true, auth: publicTikTokAuthStatus(tiktokAuth.clearConfig()) }; } catch (error) { return { ok: false, error: error?.message || 'No se pudieron restablecer las credenciales de TikTok.', auth: publicTikTokAuthStatus(tiktokAuth.status()) }; } });
+  ipcMain.handle('mara:start-tiktok-auth', async () => { try { const result = await tiktokAuth.start(); return { ok: result.ok === true, pending: result.pending === true, error: result.error, auth: publicTikTokAuthStatus(result.auth || tiktokAuth.status()) }; } catch (error) { const message = error?.message || 'No se pudo iniciar la autorización de TikTok.'; emitUi('tiktokAuthError', { message }); return { ok: false, error: message, auth: publicTikTokAuthStatus(tiktokAuth.status()) }; } });
+  ipcMain.handle('mara:cancel-tiktok-auth', () => publicTikTokAuthStatus(tiktokAuth?.cancel?.() || {}));
+  ipcMain.handle('mara:logout-tiktok', async () => { if (tiktokConnected) disconnectLive(); sessionState = 'idle'; return publicTikTokAuthStatus(await tiktokAuth.logout()); });
   ipcMain.handle('mara:get-gift-config', () => giftConfig);
   ipcMain.handle('mara:set-gift-config', (_event, config) => { giftConfig = normalizeGiftConfig({ ...defaultGiftConfig, ...(config || {}) }); saveGiftConfig(); return { ok: true, config: giftConfig }; });
   ipcMain.handle('mara:get-action-rules', () => actionRules);
   ipcMain.handle('mara:set-action-rules', (_event, rules) => { const next = normalizeActionRules(rules || {}); for (const key of Object.keys(actionRules)) delete actionRules[key]; Object.assign(actionRules, next); giftConfig = { ...giftConfig, ...giftRulesById(actionRules) }; saveActionRules(); saveGiftConfig(); return { ok: true, rules: actionRules }; });
   ipcMain.handle('mara:get-overlay-layout', () => overlayLayout);
-  ipcMain.handle('mara:set-overlay-layout', (_event, layout) => ({ ok: true, layout: saveOverlayLayout(layout) }));
+  ipcMain.handle('mara:set-overlay-layout', (_event, layout) => saveOverlayLayout(layout));
   ipcMain.handle('mara:get-gifts', async (_event, username) => {
     if (!tiktokAuth?.status?.().connected) return { ok: false, error: 'Autoriza primero la cuenta de TikTok para cargar el catálogo real.' };
     if (!tiktokConnected) return { ok: false, error: 'Conecta un LIVE activo antes de cargar el catálogo real de regalos.' };
@@ -542,5 +586,5 @@ else {
     } catch (error) { return { ok: false, error: error?.message || 'TikTok no devolvió el catálogo de regalos.' }; }
   });
   ipcMain.handle('mara:test-event', (_event, kind) => simulateEvent(kind));
-  app.on('window-all-closed', () => { disconnectLive(); stopOverlayServer(); if (process.platform !== 'darwin') app.quit(); });
+  app.on('window-all-closed', () => { disconnectLive(); ttsPlayback?.stop?.(); stopOverlayServer(); if (process.platform !== 'darwin') app.quit(); });
 }

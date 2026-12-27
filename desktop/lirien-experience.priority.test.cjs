@@ -46,16 +46,19 @@ test('Rosita queda media y Rosquilla alta aunque ambas usen regalos configurados
   assert.equal(readings[1].priority, 'high');
 });
 
-test('un usuario pendiente no se duplica y su regalo eleva la lectura existente', () => {
+test('el follow pendiente y su regalo conservan solicitudes y sesiones independientes', () => {
   const readings = [];
   const engine = createExperienceEngine({ cards, durationMs: 1000, speak: () => new Promise(() => {}), onReading: (reading) => readings.push(reading) });
   engine.enqueue({ kind: 'follow', user: '@activa', cards: 1, priority: 'low' });
-  engine.enqueue({ kind: 'follow', user: '@pendiente', userId: 'uid-pendiente', userKey: 'id:uid-pendiente', cards: 1, priority: 'low' });
-  engine.enqueue({ kind: 'gift', user: '@pendiente', userId: 'uid-pendiente', userKey: 'id:uid-pendiente', gift: 'Rosquilla', giftId: 'donut-real', cards: 2, priority: 'high', queueMove: 2 });
+  const pendingFollow = engine.enqueue({ kind: 'follow', user: '@pendiente', userId: 'uid-pendiente', userKey: 'id:uid-pendiente', cards: 1, priority: 'low' });
+  const gift = engine.enqueue({ kind: 'gift', user: '@pendiente', userId: 'uid-pendiente', userKey: 'id:uid-pendiente', gift: 'Rosquilla', giftId: 'donut-real', cards: 2, priority: 'high', queueMove: 2 });
   const state = engine.getState();
-  assert.equal(state.queueLength, 1);
-  assert.equal(state.queue[0].user, '@pendiente');
-  assert.equal(state.queue[0].priority, 'high');
-  assert.equal(state.queue[0].cards, 2);
-  assert.equal(state.queue[0].giftId, 'donut-real');
+  const userRequests = state.queue.filter((job) => job.user === '@pendiente');
+  assert.equal(state.queueLength, 2);
+  assert.equal(userRequests.length, 2);
+  assert.deepEqual(userRequests.map((job) => ({ priority: job.priority, cards: job.cards, giftId: job.giftId })), [
+    { priority: 'high', cards: 2, giftId: 'donut-real' },
+    { priority: 'low', cards: 1, giftId: undefined },
+  ]);
+  assert.notEqual(pendingFollow.sessionId, gift.sessionId);
 });

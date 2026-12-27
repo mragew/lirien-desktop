@@ -168,7 +168,7 @@ test('error de TTS conserva la lectura textual, marca FAILED y libera el turno',
   assert.equal(engine.getState().active, false);
 });
 
-test('regalos del mismo usuario se consolidan en cola manteniendo giftId, cartas máximas y prioridad', () => {
+test('regalos de la misma persona conservan sesiones, preguntas, reglas, cartas, prioridad y TTS independientes', () => {
   const speeches = [];
   const engine = createExperienceEngine({
     cards,
@@ -176,13 +176,58 @@ test('regalos del mismo usuario se consolidan en cola manteniendo giftId, cartas
     speak: () => { const speech = deferred(); speeches.push(speech); return speech.promise; },
   });
   engine.enqueue({ kind: 'follow', user: '@activo', userId: 'uid-active', userKey: 'id:uid-active', cards: 1 });
-  engine.handle({ type: 'gift', user: '@pendiente', userId: 'uid-p', userKey: 'id:uid-p', gift: 'Rosita', giftId: 'gift-1' }, { cards: 1, priority: 'medium', cooldownSec: 0 });
-  const merged = engine.handle({ type: 'gift', user: '@pendiente', userId: 'uid-p', userKey: 'id:uid-p', gift: 'Rosquilla', giftId: 'gift-2' }, { cards: 2, priority: 'high', cooldownSec: 0 });
-  assert.equal(merged.coalesced, true);
-  assert.equal(engine.getState().queueLength, 1);
-  assert.equal(engine.getState().queue[0].giftId, 'gift-2');
-  assert.equal(engine.getState().queue[0].cards, 2);
-  assert.equal(engine.getState().queue[0].priority, 'high');
+  const rose = engine.enqueue({ kind: 'gift', eventType: 'gift', eventId: 'rose-event', user: '@pendiente', userId: 'uid-p', userKey: 'id:uid-p', gift: 'Rosita', giftId: 'gift-1', ruleId: 'rule-rosita', question: '¿Qué camino abre Rosita?', cards: 1, priority: 'medium', tts: true });
+  const hands = engine.enqueue({ kind: 'gift', eventType: 'gift', eventId: 'hands-event', user: '@pendiente', userId: 'uid-p', userKey: 'id:uid-p', gift: 'Corazón en las manos', giftId: 'gift-2', ruleId: 'rule-hands', question: '¿Qué energía trae Corazón en las manos?', cards: 3, priority: 'high', tts: false });
+  const state = engine.getState();
+  assert.notEqual(rose.sessionId, hands.sessionId);
+  assert.equal(state.queueLength, 2);
+  const queuedRose = state.queue.find((job) => job.sessionId === rose.sessionId);
+  const queuedHands = state.queue.find((job) => job.sessionId === hands.sessionId);
+  assert.equal(queuedRose.giftId, 'gift-1');
+  assert.equal(queuedRose.ruleId, 'rule-rosita');
+  assert.equal(queuedRose.question, '¿Qué camino abre Rosita?');
+  assert.equal(queuedRose.cards, 1);
+  assert.equal(queuedRose.priority, 'medium');
+  assert.equal(queuedRose.tts, true);
+  assert.equal(queuedHands.giftId, 'gift-2');
+  assert.equal(queuedHands.ruleId, 'rule-hands');
+  assert.equal(queuedHands.question, '¿Qué energía trae Corazón en las manos?');
+  assert.equal(queuedHands.cards, 3);
+  assert.equal(queuedHands.priority, 'high');
+  assert.equal(queuedHands.tts, false);
+  const roseSession = state.sessions.sessions.find((session) => session.sessionId === rose.sessionId);
+  const handsSession = state.sessions.sessions.find((session) => session.sessionId === hands.sessionId);
+  assert.equal(roseSession.reason, queuedRose.question);
+  assert.equal(roseSession.giftId, queuedRose.giftId);
+  assert.equal(roseSession.ruleId, queuedRose.ruleId);
+  assert.equal(handsSession.reason, queuedHands.question);
+  assert.equal(handsSession.giftId, queuedHands.giftId);
+  assert.equal(handsSession.ruleId, queuedHands.ruleId);
+  engine.cancelAll('test-cleanup');
+  speeches[0]?.resolve({ ok: true });
+});
+
+test('eventos idénticos admitidos conservan sesiones distintas y la ruta inmediata no sustituye la pendiente', () => {
+  const speeches = [];
+  const engine = createExperienceEngine({ cards, actions: {}, speak: () => { const speech = deferred(); speeches.push(speech); return speech.promise; } });
+  engine.enqueue({ kind: 'follow', user: '@activo', userId: 'uid-active', userKey: 'id:uid-active', cards: 1 });
+  const first = engine.enqueue({ kind: 'gift', eventType: 'gift', eventId: 'identical-1', user: '@same', userId: 'uid-same', userKey: 'id:uid-same', gift: 'Rosita', giftId: '7', ruleId: 'rule-7', question: 'Primera solicitud', cards: 1, priority: 'medium' });
+  const second = engine.enqueue({ kind: 'gift', eventType: 'gift', eventId: 'identical-2', user: '@same', userId: 'uid-same', userKey: 'id:uid-same', gift: 'Rosita', giftId: '7', ruleId: 'rule-7', question: 'Segunda solicitud', cards: 1, priority: 'medium' });
+  assert.notEqual(first.sessionId, second.sessionId);
+  assert.equal(engine.getState().queueLength, 2);
+  const pending = engine.enqueue({ kind: 'gift', eventType: 'gift', eventId: 'pending', user: '@same', userId: 'uid-same', userKey: 'id:uid-same', gift: 'Rosquilla', giftId: '8', ruleId: 'rule-pending', question: 'No se debe perder', cards: 2, priority: 'low' });
+  const immediate = engine.enqueue({ kind: 'gift', eventType: 'gift', eventId: 'urgent', user: '@same', userId: 'uid-same', userKey: 'id:uid-same', gift: 'Corazón en las manos', giftId: '9', ruleId: 'rule-urgent', question: 'Turno inmediato', cards: 3, priority: 'immediate', immediate: true });
+  const afterImmediate = engine.getState();
+  assert.equal(afterImmediate.activeSession.sessionId, immediate.sessionId);
+  const activeImmediate = afterImmediate.sessions.sessions.find((session) => session.sessionId === immediate.sessionId);
+  assert.equal(activeImmediate.giftId, '9');
+  assert.equal(activeImmediate.ruleId, 'rule-urgent');
+  assert.equal(activeImmediate.cards, 3);
+  assert.ok(afterImmediate.queue.some((job) => job.sessionId === pending.sessionId && job.question === 'No se debe perder'));
+  assert.ok(afterImmediate.queue.some((job) => job.sessionId === first.sessionId));
+  assert.ok(afterImmediate.queue.some((job) => job.sessionId === second.sessionId));
+  engine.cancelAll('test-cleanup');
+  speeches.forEach((speech) => speech.resolve({ ok: true }));
 });
 
 test('reconectar no cancela una lectura; desconectar o finalizar el LIVE cancela y libera todas las sesiones', () => {

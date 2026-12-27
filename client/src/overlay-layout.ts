@@ -106,6 +106,17 @@ export const defaultOverlayLayout: OverlayLayout = {
   footer: item("footer", "Cuaderno y fila", 54, 70, 42, 20, { fontSize: 105, lineHeight: 1.25, background: "panel" }),
 };
 
+export function firstEditableOverlayKey(): OverlayLayoutKey {
+  const entry = Object.entries(defaultOverlayLayout).find(([, item]) => !item.locked && !item.critical);
+  return (entry?.[0] as OverlayLayoutKey | undefined) ?? "brand";
+}
+
+export function isOverlayLayoutApplySuccess(result: unknown): result is { ok: true; layout: Record<string, unknown> } {
+  if (!result || typeof result !== "object" || Array.isArray(result)) return false;
+  const response = result as { ok?: unknown; layout?: unknown };
+  return response.ok === true && Boolean(response.layout) && typeof response.layout === "object" && !Array.isArray(response.layout);
+}
+
 const clamp = (value: unknown, limits: NumericLimit, fallback: number) => {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? Math.max(limits.min, Math.min(limits.max, numeric)) : fallback;

@@ -48,6 +48,15 @@ test('conserva IDs de evento estables del proveedor y userId', () => {
   assert.equal(event.userKey, 'id:uid-7');
 });
 
+test('lee common.msgId y common.createTime del mensaje TikTok sin exponer common completo', () => {
+  const event = normalizeEvent('gift', { user: { userId: 'uid-7', uniqueId: 'ana' }, giftId: 7, common: { msgId: 'nested-msg-7', createTime: '1730000000000', openId: 'secret' } }, { timestamp: 99 });
+  assert.equal(event.eventId, 'nested-msg-7');
+  assert.equal(event.eventIdStable, true);
+  assert.equal(event.sourceTimestamp, '1730000000000');
+  assert.equal('common' in event, false);
+  assert.equal(JSON.stringify(event).includes('secret'), false);
+});
+
 test('no combina usuarios con el mismo nombre visible cuando el conector entrega IDs diferentes', () => {
   const first = normalizeEvent('follow', { user: { userId: 'uid-1', nickname: 'Invitado' } }, { timestamp: 10 });
   const second = normalizeEvent('follow', { user: { userId: 'uid-2', nickname: 'Invitado' } }, { timestamp: 11 });

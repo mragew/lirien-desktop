@@ -22,6 +22,7 @@ function fallbackFingerprint(event) {
     roomId: event.roomId || '',
     reason: event.reason || '',
     message: event.message || '',
+    sourceTimestamp: event.sourceTimestamp == null ? '' : String(event.sourceTimestamp),
   };
   return hash(`${String(event.source || 'tiktok')}:${type}:${user}:${JSON.stringify(content)}`);
 }

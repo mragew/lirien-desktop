@@ -45,10 +45,12 @@ function normalizeEvent(type, data = {}, options = {}) {
   const user = USER_EVENT_TYPES.has(normalizedType) ? normalizeUser(data) : undefined;
   const userId = USER_EVENT_TYPES.has(normalizedType) ? normalizeUserId(data) : undefined;
   const source = String(options.source || 'tiktok');
-  const sourceEventId = firstValue(data.eventId, data.event_id, data.msgId, data.messageId, options.eventId);
+  const sourceEventId = firstValue(data.eventId, data.event_id, data.msgId, data.messageId, data?.common?.msgId, options.eventId);
+  const sourceTimestamp = firstValue(data?.common?.createTime, data.sourceTimestamp, data.createTime, data.timestamp);
   const stableEventId = sourceEventId != null;
   const eventId = stableEventId ? String(sourceEventId) : `${normalizedType}:${userId ? `id:${userId}` : user || 'system'}:${timestamp}`;
   const event = { source, type: normalizedType, eventId, eventIdStable: stableEventId, timestamp };
+  if (sourceTimestamp != null) event.sourceTimestamp = String(sourceTimestamp);
   if (user) event.user = user;
   if (userId) event.userId = userId;
   if (user) event.userKey = userId ? `id:${userId}` : `event:${source}:${eventId}`;

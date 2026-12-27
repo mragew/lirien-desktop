@@ -2,18 +2,50 @@
 
 const DEFAULT_TIMEOUT_MS = 10000;
 const MAX_TEXT_LENGTH = 420;
-const REMOTE_PRIVATE_KEYS = new Set(['signal', 'sessionid', 'userid', 'userkey', 'eventid', 'eventids', 'giftid', 'roomid', 'token', 'accesstoken', 'refreshtoken', 'apikey', 'authorization', 'secret', 'credential', 'credentials', 'clientsecret']);
 
 function cleanText(value) {
-  return String(value || '').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT_LENGTH);
+  return String(value || '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT_LENGTH);
 }
 
-function stripRemotePrivateFields(value) {
-  if (Array.isArray(value)) return value.map(stripRemotePrivateFields);
-  if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(Object.entries(value)
-    .filter(([key]) => !REMOTE_PRIVATE_KEYS.has(key.replace(/[_-]/g, '').toLocaleLowerCase('en')))
-    .map(([key, item]) => [key, stripRemotePrivateFields(item)]));
+function isRecord(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function firstText(...values) {
+  for (const value of values) {
+    const text = cleanText(value);
+    if (text) return text;
+  }
+  return '';
+}
+
+function buildInterpretationPayload(input = {}) {
+  const context = isRecord(input.context) ? input.context : {};
+  const job = isRecord(input.job) ? input.job : {};
+  const reading = isRecord(input.reading) ? input.reading : {};
+  const question = firstText(context.reason, job.question, reading.question, input.question);
+  const rawCards = Array.isArray(reading.cardDetails)
+    ? reading.cardDetails
+    : Array.isArray(context.cards)
+      ? context.cards
+      : Array.isArray(reading.cards)
+        ? reading.cards
+        : [];
+  const cards = rawCards.slice(0, 3).map((card) => {
+    if (typeof card === 'string') {
+      const name = cleanText(card);
+      return name ? { name } : undefined;
+    }
+    if (!isRecord(card)) return undefined;
+    const allowed = {
+      name: firstText(card.name, card.title),
+      position: firstText(card.position, card.label),
+      meaning: firstText(card.meaning, card.centralMeaning),
+      advice: firstText(card.advice, card.baseAdvice),
+    };
+    return Object.fromEntries(Object.entries(allowed).filter(([, value]) => value));
+  }).filter(Boolean);
+  return { question, cards };
 }
 
 function createAiInterpreter(options = {}) {
@@ -29,13 +61,12 @@ function createAiInterpreter(options = {}) {
     return Math.max(25, Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_TIMEOUT_MS);
   }
 
-  async function requestRemote(input, signal) {
+  async function requestRemote(payloadInput, signal) {
     if (!endpoint || typeof fetch !== 'function') return undefined;
-    const safeInput = stripRemotePrivateFields(input);
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
-      body: JSON.stringify({ model, input: safeInput }),
+      body: JSON.stringify({ model, input: payloadInput }),
       signal,
     });
     if (!response.ok) throw new Error(`AI_HTTP_${response.status}`);
@@ -58,10 +89,10 @@ function createAiInterpreter(options = {}) {
     const timeoutMs = timeoutValue();
     let timer;
     try {
-      const remoteInput = stripRemotePrivateFields({ ...input, signal: controller.signal });
+      const interpretation = buildInterpretationPayload(input);
       const operation = provider
-        ? Promise.resolve(provider(remoteInput, { signal: controller.signal }))
-        : requestRemote(remoteInput, controller.signal);
+        ? Promise.resolve(provider(interpretation, { signal: controller.signal }))
+        : requestRemote(interpretation, controller.signal);
       const raw = await Promise.race([
         operation,
         cancellation,
@@ -93,4 +124,4 @@ function createAiInterpreter(options = {}) {
   };
 }
 
-module.exports = { createAiInterpreter, cleanText };
+module.exports = { createAiInterpreter, cleanText, buildInterpretationPayload };

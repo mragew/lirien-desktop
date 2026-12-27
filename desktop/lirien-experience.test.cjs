@@ -174,32 +174,49 @@ test('queueMove adelanta solo dentro de su prioridad y immediate interrumpe la a
 test('queueMove se aplica por nivel y no se hereda al volver a promocionar una sesión', () => {
   const engine = createExperienceEngine({ cards, durationMs: 1000, speak: () => new Promise(() => {}) });
   engine.handle({ type: 'follow', user: '@activa' });
-  engine.enqueue({ kind: 'gift', user: '@movida', userId: 'stable-movida', cards: 1, priority: 'low', queueMove: 2 });
+  const firstMovida = engine.enqueue({ kind: 'gift', user: '@movida', userId: 'stable-movida', cards: 1, priority: 'low', queueMove: 2 });
   engine.enqueue({ kind: 'gift', user: '@alta-a', cards: 1, priority: 'high' });
   engine.enqueue({ kind: 'gift', user: '@alta-b', cards: 1, priority: 'high' });
-  engine.enqueue({ kind: 'gift', user: '@movida', userId: 'stable-movida', cards: 2, priority: 'high', queueMove: 1 });
-  assert.deepEqual(engine.getState().queue.map((job) => job.user), ['@alta-a', '@movida', '@alta-b']);
-  assert.equal(engine.getState().queue[1].cards, 2);
+  const promotedMovida = engine.enqueue({ kind: 'gift', user: '@movida', userId: 'stable-movida', cards: 2, priority: 'high', queueMove: 1 });
+  let queue = engine.getState().queue;
+  assert.deepEqual(queue.map((job) => job.user), ['@alta-a', '@movida', '@alta-b', '@movida']);
+  assert.equal(queue[1].sessionId, promotedMovida.sessionId);
+  assert.equal(queue[1].cards, 2);
+  assert.equal(queue[3].sessionId, firstMovida.sessionId);
+  assert.equal(queue[3].cards, 1);
   engine.enqueue({ kind: 'gift', user: '@inmediata-a', cards: 1, priority: 'immediate' });
   engine.enqueue({ kind: 'gift', user: '@inmediata-b', cards: 1, priority: 'immediate' });
-  engine.enqueue({ kind: 'gift', user: '@movida', userId: 'stable-movida', cards: 3, priority: 'immediate', queueMove: 0 });
-  assert.deepEqual(engine.getState().queue.map((job) => job.user), ['@inmediata-a', '@inmediata-b', '@movida', '@alta-a', '@alta-b']);
+  const urgentMovida = engine.enqueue({ kind: 'gift', user: '@movida', userId: 'stable-movida', cards: 3, priority: 'immediate', queueMove: 0 });
+  queue = engine.getState().queue;
+  assert.deepEqual(queue.map((job) => job.user), ['@inmediata-a', '@inmediata-b', '@movida', '@alta-a', '@movida', '@alta-b', '@movida']);
+  assert.equal(queue[2].sessionId, urgentMovida.sessionId);
+  assert.deepEqual(queue.filter((job) => job.user === '@movida').map((job) => job.priority), ['immediate', 'high', 'low']);
 });
 
-test('un evento de prioridad menor no mueve una sesión ya consolidada en un nivel superior', () => {
+test('un evento de prioridad menor conserva la sesión alta y crea una solicitud independiente', () => {
   const engine = createExperienceEngine({ cards, durationMs: 1000, speak: () => new Promise(() => {}) });
   engine.handle({ type: 'follow', user: '@activa' });
-  engine.enqueue({ kind: 'gift', user: '@consolidada', userId: 'stable-consolidada', cards: 1, priority: 'high' });
+  const firstHigh = engine.enqueue({ kind: 'gift', user: '@consolidada', userId: 'stable-consolidada', cards: 1, priority: 'high' });
   engine.enqueue({ kind: 'gift', user: '@alta-b', cards: 1, priority: 'high' });
   engine.enqueue({ kind: 'gift', user: '@alta-c', cards: 1, priority: 'high' });
   const before = engine.getState().queue.map((job) => job.user);
-  engine.enqueue({ kind: 'gift', user: '@consolidada', userId: 'stable-consolidada', cards: 1, priority: 'low', queueMove: 2 });
-  assert.deepEqual(engine.getState().queue.map((job) => job.user), before);
-  assert.equal(engine.getState().queue[0].priority, 'high');
+  const lowerRequest = engine.enqueue({ kind: 'gift', user: '@consolidada', userId: 'stable-consolidada', cards: 1, priority: 'low', queueMove: 2 });
+  let queue = engine.getState().queue;
+  assert.deepEqual(queue.slice(0, 3).map((job) => job.user), before);
+  assert.equal(queue.length, before.length + 1);
+  assert.equal(queue[0].sessionId, firstHigh.sessionId);
+  assert.equal(queue[0].priority, 'high');
+  assert.equal(queue[3].sessionId, lowerRequest.sessionId);
+  assert.equal(queue[3].priority, 'low');
+  assert.notEqual(firstHigh.sessionId, lowerRequest.sessionId);
   engine.enqueue({ kind: 'gift', user: '@inmediata-a', cards: 1, priority: 'immediate' });
   engine.enqueue({ kind: 'gift', user: '@inmediata-b', cards: 1, priority: 'immediate' });
-  engine.enqueue({ kind: 'gift', user: '@consolidada', userId: 'stable-consolidada', cards: 1, priority: 'immediate', queueMove: 0 });
-  assert.deepEqual(engine.getState().queue.map((job) => job.user), ['@inmediata-a', '@inmediata-b', '@consolidada', '@alta-b', '@alta-c']);
+  const immediateRequest = engine.enqueue({ kind: 'gift', user: '@consolidada', userId: 'stable-consolidada', cards: 1, priority: 'immediate', queueMove: 0 });
+  queue = engine.getState().queue;
+  assert.deepEqual(queue.slice(0, 3).map((job) => job.user), ['@inmediata-a', '@inmediata-b', '@consolidada']);
+  assert.deepEqual(queue.slice(3).map((job) => job.user), ['@consolidada', '@alta-b', '@alta-c', '@consolidada']);
+  assert.equal(queue[2].sessionId, immediateRequest.sessionId);
+  assert.deepEqual(queue.filter((job) => job.user === '@consolidada').map((job) => job.priority), ['immediate', 'high', 'low']);
 });
 
 test('la respuesta y el TTS no repiten literalmente la pregunta de chat', async () => {

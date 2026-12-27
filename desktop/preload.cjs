@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('maraDesktop', {
   stopMusic: () => ipcRenderer.invoke('mara:music-stop'),
   setMusicSettings: (settings) => ipcRenderer.invoke('mara:music-settings', settings),
   testTts: () => ipcRenderer.invoke('mara:test-tts'),
+  cancelTestTts: () => ipcRenderer.invoke('mara:cancel-test-tts'),
   startOverlay: () => ipcRenderer.invoke('mara:start-overlay'),
   restartOverlay: () => ipcRenderer.invoke('mara:restart-overlay'),
   openVerticalWindow: () => ipcRenderer.invoke('mara:open-vertical-window'),

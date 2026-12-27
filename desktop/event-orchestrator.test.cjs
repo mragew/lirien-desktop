@@ -39,6 +39,20 @@ test('el fallback considera fuente, tipo, usuario, contenido y una ventana tempo
   assert.equal(fingerprint.includes('consulta que no debe persistir en claro'), false);
 });
 
+test('marcas de origen distintas preservan regalos idénticos; una retransmisión con la misma marca se deduplica', () => {
+  let now = 2000;
+  const router = createEventOrchestrator({ now: () => now, fallbackWindowMs: 1200 });
+  let processed = 0;
+  const base = { source: 'tiktok', type: 'gift', eventIdStable: false, userId: 'uid-1', user: '@ana', giftId: '7', repeatCount: 1, repeatEnd: true };
+  assert.equal(router.dispatch({ ...base, sourceTimestamp: 'provider-time-1' }, () => { processed += 1; }).accepted, true);
+  now += 20;
+  assert.equal(router.dispatch({ ...base, sourceTimestamp: 'provider-time-2' }, () => { processed += 1; }).accepted, true);
+  now += 20;
+  assert.equal(router.dispatch({ ...base, sourceTimestamp: 'provider-time-2' }, () => { processed += 1; }).duplicate, true);
+  assert.equal(processed, 2);
+  assert.equal(router.snapshot().dedupe.fallbackWindowMs, 1200);
+});
+
 test('una excepción de un handler se contabiliza y no bloquea el siguiente evento', () => {
   const router = createEventOrchestrator({ now: () => 5 });
   const failed = router.dispatch({ type: 'follow', eventId: 'bad', eventIdStable: true }, () => { throw Object.assign(new Error('detalle privado'), { code: 'RULE_ERROR' }); });

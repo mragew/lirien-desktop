@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultOverlayLayout, mergeOverlayLayout, normalizeOverlayLayoutItem } from "./overlay-layout";
+import { defaultOverlayLayout, firstEditableOverlayKey, isOverlayLayoutApplySuccess, mergeOverlayLayout, normalizeOverlayLayoutItem } from "./overlay-layout";
 
 describe("overlay layout", () => {
   it("completa layouts antiguos con propiedades nuevas", () => {
@@ -25,5 +25,18 @@ describe("overlay layout", () => {
     expect(item.scale).toBe(defaultOverlayLayout.card.limits.scale.max);
     expect(item.opacity).toBe(defaultOverlayLayout.card.limits.opacity.min);
     expect(item.backgroundOpacity).toBe(defaultOverlayLayout.card.limits.backgroundOpacity.max);
+  });
+
+  it("abre el editor en el primer elemento editable y no en el holograma bloqueado", () => {
+    const selected = firstEditableOverlayKey();
+    expect(selected).toBe("question");
+    expect(defaultOverlayLayout[selected].locked).toBe(false);
+  });
+
+  it("solo acepta como aplicado un layout confirmado por IPC con respuesta válida", () => {
+    expect(isOverlayLayoutApplySuccess({ ok: true, layout: { question: { x: 40 } } })).toBe(true);
+    expect(isOverlayLayoutApplySuccess(undefined)).toBe(false);
+    expect(isOverlayLayoutApplySuccess({ ok: false, layout: { question: { x: 40 } } })).toBe(false);
+    expect(isOverlayLayoutApplySuccess({ ok: true })).toBe(false);
   });
 });

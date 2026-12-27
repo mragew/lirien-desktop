@@ -23,7 +23,7 @@ declare global {
     followerCount?: number;
     tiktokAuth?: MaraTikTokAuthStatus;
   }
-  interface MaraTikTokAuthStatus { configured: boolean; connected: boolean; pending?: boolean; state?: "unconfigured" | "ready" | "awaitingAuthorization" | "authorized"; username?: string; openId?: string; scope?: string; expiresAt?: number; refreshExpiresAt?: number; callbackUrl?: string; }
+  interface MaraTikTokAuthStatus { configured: boolean; connected: boolean; pending?: boolean; state?: "unconfigured" | "ready" | "awaitingAuthorization" | "authorized"; username?: string; expiresAt?: number; refreshExpiresAt?: number; }
   interface MaraLiveEvent { type: string; data?: Record<string, unknown>; username?: string; timestamp: number; }
   interface MaraActionRule { id: string; name: string; type: string; enabled: boolean; giftId?: string; giftName?: string; cards: number; responseMode: "brief" | "extended" | "deep"; questionMode: "base" | "random"; priority: "null" | "low" | "medium" | "high" | "immediate"; queueMove: number; cooldownSec: number; animation: string; tts: boolean; immediate: boolean; threshold: number; }
   interface LirienRuntimeSettings { voice: "local" | "silent"; responseMode: "brief" | "extended"; responseDuration: number; animationIntensity: "soft" | "standard" | "high"; fanClubEnabled: boolean; autoResponse: boolean; eventCooldown: number; socialInviteRate?: number; ttsSpeed?: number; ttsVolume: number; cardIntervalMs: number; readingRecoveryMs: number; queueWaitTimeoutMs: number; aiTimeoutMs: number; ttsTimeoutMs: number; maxSessionMs: number; musicEnabled: boolean; musicVolume: number; musicDuckedVolume: number; musicTrack: string; musicLoop: boolean; musicPlaying: boolean; }
@@ -54,6 +54,7 @@ declare global {
       stopMusic?: () => Promise<LirienMusicState>;
       setMusicSettings?: (settings: Partial<LirienRuntimeSettings>) => Promise<LirienMusicState>;
       testTts?: () => Promise<{ ok: boolean; error?: string }>;
+      cancelTestTts?: () => Promise<{ ok: boolean; cancelled?: boolean; error?: string }>;
       startOverlay?: () => Promise<Partial<MaraDesktopStatus>>;
       restartOverlay?: () => Promise<Partial<MaraDesktopStatus>>;
       openVerticalWindow?: () => Promise<{ ok: boolean; verticalWindowOpen?: boolean; outputResolution?: string; outputAspectRatio?: string }>;

@@ -66,28 +66,23 @@ test('el endpoint y el adapter IA reciben contexto útil sin identificadores est
     const interpret = createAiInterpreter({ endpoint: 'https://ai.example.test/interpret', timeoutMs: 100 });
     const result = await interpret({
       sessionId: 'session-private-123',
-      job: { eventId: 'event-private-456', userId: 'user-private-789', userKey: 'key-private-abc', giftId: 'gift-private-xyz' },
-      reading: { cardDetails: [{ name: 'Carta Uno', meaning: 'claridad' }] },
-      context: { sessionId: 'session-private-123', userId: 'user-private-789', reason: '¿Qué necesito observar?', cards: [{ name: 'Carta Uno', meaning: 'claridad' }] },
+      job: { eventId: 'event-private-456', userId: 'user-private-789', userKey: 'key-private-abc', giftId: 'gift-private-xyz', displayName: 'alias-privado' },
+      reading: { cardDetails: [{ name: 'Carta Uno', meaning: 'claridad', displayName: 'alias-privado', openId: 'openid-private' }] },
+      context: { sessionId: 'session-private-123', userId: 'user-private-789', displayName: 'alias-privado', reason: '¿Qué necesito observar?', cards: [{ name: 'Carta Uno', meaning: 'claridad' }] },
       fallback: { fullText: 'Respuesta base.' },
       signal: new AbortController().signal,
     });
     const serialized = JSON.stringify(sent);
-    for (const privateValue of ['session-private-123', 'event-private-456', 'user-private-789', 'key-private-abc', 'gift-private-xyz']) {
+    for (const privateValue of ['session-private-123', 'event-private-456', 'user-private-789', 'key-private-abc', 'gift-private-xyz', 'alias-privado', 'openid-private']) {
       assert.equal(serialized.includes(privateValue), false);
     }
     assert.equal(JSON.stringify(sent).includes('signal'), false);
-    assert.equal(sent.input.context.reason, '¿Qué necesito observar?');
-    assert.equal(sent.input.context.cards[0].name, 'Carta Uno');
+    assert.deepEqual(sent.input, { question: '¿Qué necesito observar?', cards: [{ name: 'Carta Uno', meaning: 'claridad' }] });
     assert.equal(result.aiStatus, 'generated');
     let adapterInput;
     const adapter = createAiInterpreter({ provider: async (input) => { adapterInput = input; return 'Lectura del adapter.'; }, timeoutMs: 100 });
     await adapter({ sessionId: 'session-private-123', context: { userId: 'user-private-789', eventId: 'event-private-456', reason: 'consulta útil' }, fallback: {} });
-    assert.equal(adapterInput.sessionId, undefined);
-    assert.equal(adapterInput.context.userId, undefined);
-    assert.equal(adapterInput.context.eventId, undefined);
-    assert.equal(adapterInput.signal, undefined);
-    assert.equal(adapterInput.context.reason, 'consulta útil');
+    assert.deepEqual(adapterInput, { question: 'consulta útil', cards: [] });
   } finally {
     global.fetch = originalFetch;
   }

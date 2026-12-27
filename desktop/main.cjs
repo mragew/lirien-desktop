@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, shell, safeStorage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
+const { pathToFileURL } = require('node:url');
 const { normalizeEvent } = require('./event-normalizer.cjs');
 const { createEventOrchestrator } = require('./event-orchestrator.cjs');
 const { createTikTokAuth } = require('./tiktok-auth.cjs');
@@ -14,7 +15,7 @@ const { createGiftEmitter } = require('./gift-aggregation.cjs');
 const { createTtsPlaybackCoordinator } = require('./tts-playback.cjs');
 const { persistOverlayLayout } = require('./overlay-layout-store.cjs');
 const { defaultActionRules, normalizeAction, normalizeActionRules, reconcileGiftConfig, resolveGiftRule } = require('./action-rules.cjs');
-const { createGeminiProvider } = require('./gemini-provider.cjs');
+const { createGeminiProvider, DEFAULT_GEMINI_MODEL, isValidGeminiModel } = require('./gemini-provider.cjs');
 const { createGeminiCredentialStore } = require('./gemini-credentials.cjs');
 const { createMusicController, normalizeMusicSettings } = require('./music.cjs');
 const tts = require('./tts.cjs');
@@ -41,7 +42,29 @@ let giftEmitter;
 let ttsPlayback;
 let tiktokAuth;
 let geminiCredentialStore;
-let aiInterpreter;
+let geminiProvider;
+let geminiAiInterpreter;
+let activeAiInterpreter;
+let defaultAiInterpreter;
+let geminiModel = DEFAULT_GEMINI_MODEL;
+let aiProvider = 'gemini';
+let defaultAiProvider = 'gemini';
+let aiConnectionState = 'unconfigured';
+let aiError;
+let aiInterpreter = async (input = {}, callOptions = {}) => {
+  if (!activeAiInterpreter) return { ...(input.fallback || {}), aiStatus: 'fallback', aiSource: 'local' };
+  try {
+    const response = await activeAiInterpreter(input, callOptions);
+    if (aiProvider === 'gemini' && geminiCredentialStore?.isConfigured?.()) {
+      if (response?.aiStatus === 'generated') { aiConnectionState = 'connected'; aiError = undefined; }
+      else if (response?.aiStatus === 'fallback') { aiConnectionState = 'error'; aiError = 'GEMINI_RESPONSE_FALLBACK'; }
+    }
+    return response;
+  } catch (error) {
+    if (aiProvider === 'gemini' && geminiCredentialStore?.isConfigured?.()) { aiConnectionState = 'error'; aiError = safeAiError(error); }
+    throw error;
+  }
+};
 const defaultRuntimeSettings = { voice: 'local', responseMode: 'extended', responseDuration: 12, animationIntensity: 'standard', fanClubEnabled: true, autoResponse: true, eventCooldown: 4, socialInviteRate: 0.25, ttsSpeed: 155, ttsVolume: 0.85, cardIntervalMs: 1400, readingRecoveryMs: 700, queueWaitTimeoutMs: 300000, aiTimeoutMs: 10000, ttsTimeoutMs: 30000, maxSessionMs: 60000, musicEnabled: false, musicVolume: 0.18, musicDuckedVolume: 0.045, musicTrack: 'audio/lirien-mystic-business.mp3', musicLoop: true, musicPlaying: false };
 let runtimeSettings = { ...defaultRuntimeSettings };
 let music;
@@ -115,6 +138,108 @@ function normalizeRuntimeSettings(settings = {}) {
   };
 }
 function loadRuntimeSettings() { try { runtimeSettings = normalizeRuntimeSettings(JSON.parse(fs.readFileSync(runtimeSettingsFile(), 'utf8'))); } catch { runtimeSettings = normalizeRuntimeSettings(defaultRuntimeSettings); } }
+function geminiModelFile() { return path.join(app.getPath('userData'), 'gemini-model.json'); }
+function loadGeminiModel() { try { const saved = JSON.parse(fs.readFileSync(geminiModelFile(), 'utf8')); if (isValidGeminiModel(saved.model)) geminiModel = String(saved.model).trim(); } catch {} }
+function saveGeminiModel(model) {
+  const nextModel = String(model || '').trim();
+  if (!isValidGeminiModel(nextModel)) return false;
+  const destination = geminiModelFile();
+  const temporary = `${destination}.${process.pid}.tmp`;
+  try {
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(temporary, JSON.stringify({ model: nextModel }), { mode: 0o600 });
+    fs.renameSync(temporary, destination);
+    geminiModel = nextModel;
+    return true;
+  } catch {
+    try { fs.unlinkSync(temporary); } catch {}
+    return false;
+  }
+}
+function getAiStatus() {
+  return {
+    provider: aiProvider,
+    model: geminiModel,
+    configured: geminiCredentialStore?.isConfigured?.() === true,
+    secureStorage: geminiCredentialStore?.encryptionAvailable?.() === true,
+    connectionState: aiConnectionState,
+    ...(aiError ? { error: aiError } : {}),
+  };
+}
+function safeAiError(error) { return String(error?.message || 'GEMINI_REQUEST_FAILED').replace(/[^A-Z0-9_-]/gi, '_').slice(0, 80); }
+async function withAiRequestTimeout(operation, timeoutMs = 10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  timer.unref?.();
+  try { return await operation({ signal: controller.signal }); }
+  catch (error) { if (controller.signal.aborted) throw new Error('GEMINI_TIMEOUT'); throw error; }
+  finally { clearTimeout(timer); }
+}
+function configureAi(input = {}) {
+  const apiKey = String(input.apiKey || '').trim();
+  const requestedModel = String(input.model || geminiModel).trim();
+  if (!apiKey || apiKey.length > 4096) return { ok: false, status: getAiStatus(), error: 'La API key de Gemini es obligatoria y debe ser válida.' };
+  if (!isValidGeminiModel(requestedModel)) return { ok: false, status: getAiStatus(), error: 'El identificador del modelo Gemini no es válido.' };
+  if (!geminiCredentialStore?.encryptionAvailable?.()) return { ok: false, status: getAiStatus(), error: 'El almacenamiento seguro de Electron no está disponible; no se guardó la API key.' };
+  const previousModel = geminiModel;
+  if (!saveGeminiModel(requestedModel)) return { ok: false, status: getAiStatus(), error: 'No se pudo guardar la selección del modelo Gemini.' };
+  if (!geminiCredentialStore.save(apiKey)) {
+    saveGeminiModel(previousModel);
+    return { ok: false, status: getAiStatus(), error: 'No se pudo guardar la API key en el almacenamiento seguro.' };
+  }
+  activeAiInterpreter = geminiAiInterpreter;
+  aiProvider = 'gemini';
+  aiConnectionState = 'configured';
+  aiError = undefined;
+  return { ok: true, status: getAiStatus() };
+}
+function resetAi() {
+  if (geminiCredentialStore && !geminiCredentialStore.clear()) return { ok: false, status: getAiStatus(), error: 'No se pudo eliminar la API key guardada.' };
+  activeAiInterpreter = defaultAiInterpreter || geminiAiInterpreter;
+  aiProvider = defaultAiProvider;
+  aiConnectionState = 'unconfigured';
+  aiError = undefined;
+  return { ok: true, status: getAiStatus() };
+}
+async function testAiConnection() {
+  if (!geminiCredentialStore?.isConfigured?.()) return { ok: false, status: getAiStatus(), error: 'GEMINI_NOT_CONFIGURED' };
+  const startedAt = Date.now();
+  try {
+    const result = await withAiRequestTimeout((requestOptions) => geminiProvider.checkConnection(requestOptions));
+    aiConnectionState = 'connected';
+    aiError = undefined;
+    return { ok: true, status: getAiStatus(), latencyMs: Date.now() - startedAt, model: result.displayName || result.model };
+  } catch (error) {
+    aiError = safeAiError(error);
+    aiConnectionState = 'error';
+    return { ok: false, status: getAiStatus(), latencyMs: Date.now() - startedAt, model: geminiModel, error: aiError };
+  }
+}
+async function listAiModels() {
+  if (!geminiCredentialStore?.isConfigured?.()) return { ok: false, status: getAiStatus(), models: [], error: 'GEMINI_NOT_CONFIGURED' };
+  try {
+    const models = await withAiRequestTimeout((requestOptions) => geminiProvider.listModels(requestOptions));
+    if (aiConnectionState === 'error') aiConnectionState = 'configured';
+    aiError = undefined;
+    return { ok: true, status: getAiStatus(), models };
+  } catch (error) {
+    const errorCode = safeAiError(error);
+    aiError = errorCode;
+    aiConnectionState = 'error';
+    return { ok: false, status: getAiStatus(), models: [], error: errorCode };
+  }
+}
+async function testAiResponse() {
+  const startedAt = Date.now();
+  const fallback = { title: 'PRUEBA IA', fullText: 'Fallback local MARA activo.', shortText: 'Fallback local activo.', advice: 'Configura Gemini para probar una respuesta externa.' };
+  const response = await aiInterpreter({
+    job: { readingId: `ai-test:${Date.now()}`, domain: 'business', question: 'Devuelve una frase breve de prueba para validar la interpretación de LIRIEN.' },
+    reading: { domain: 'business', cards: [] },
+    fallback,
+  });
+  const result = { fullText: response.fullText, shortText: response.shortText, advice: response.advice, aiSource: response.aiSource, aiStatus: response.aiStatus, latencyMs: Date.now() - startedAt };
+  return { ok: response.aiStatus === 'generated', status: getAiStatus(), response: result };
+}
 function saveRuntimeSettings(next) { runtimeSettings = normalizeRuntimeSettings(next); try { fs.mkdirSync(path.dirname(runtimeSettingsFile()), { recursive: true }); fs.writeFileSync(runtimeSettingsFile(), JSON.stringify(runtimeSettings, null, 2)); } catch {} return runtimeSettings; }
 const defaultOverlayLayout = {
   brand: { label: 'Logo y encabezado', visible: true, active: true, locked: true, critical: true, x: 5, y: 2, width: 90, height: 8, opacity: 1, rotation: 0, tone: 0, scale: 1, animationEnabled: true, animationSpeed: 1, textAlign: 'center', verticalAlign: 'center', fontSize: 105, lineHeight: 1.1, background: 'panel', backgroundOpacity: .9 },
@@ -467,15 +592,34 @@ async function connectLive(username) {
     return { connected: false, error: message };
   }
 }
+function isLocalOverlayUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname) && Number(url.port) === OVERLAY_PORT && url.pathname.startsWith('/lirien-overlay/');
+  } catch { return false; }
+}
+function isMainRendererUrl(value) {
+  try {
+    const url = new URL(value);
+    url.hash = '';
+    url.search = '';
+    return url.href === pathToFileURL(path.join(rendererRoot(), 'index.html')).href;
+  } catch { return false; }
+}
 function createWindow() {
-  win = new BrowserWindow({ width: 1500, height: 960, minWidth: 1180, minHeight: 760, backgroundColor: '#080611', title: 'LIRIEN - El Oráculo Digital de AGEW MARK', icon: path.join(app.getAppPath(), 'build', 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false } });
-  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  win = new BrowserWindow({ width: 1500, height: 960, minWidth: 1180, minHeight: 760, backgroundColor: '#080611', title: 'LIRIEN - El Oráculo Digital de AGEW MARK', icon: path.join(app.getAppPath(), 'build', 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (isLocalOverlayUrl(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (event, url) => { if (!isMainRendererUrl(url)) event.preventDefault(); });
+  win.webContents.on('will-redirect', (event, url) => { if (!isMainRendererUrl(url)) event.preventDefault(); });
   win.on('closed', () => { win = null; });
   win.loadFile(path.join(rendererRoot(), 'index.html'));
 }
 function openVerticalWindow() {
   if (verticalWindow && !verticalWindow.isDestroyed()) { verticalWindow.show(); verticalWindow.focus(); return true; }
-  verticalWindow = new BrowserWindow({ width: 360, height: 640, minWidth: 270, minHeight: 480, show: false, backgroundColor: '#080611', title: 'LIRIEN · Ventana vertical 9:16', webPreferences: { contextIsolation: true, nodeIntegration: false } });
+  verticalWindow = new BrowserWindow({ width: 360, height: 640, minWidth: 270, minHeight: 480, show: false, backgroundColor: '#080611', title: 'LIRIEN · Ventana vertical 9:16', webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  verticalWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  verticalWindow.webContents.on('will-navigate', (event, url) => { if (!isLocalOverlayUrl(url)) event.preventDefault(); });
+  verticalWindow.webContents.on('will-redirect', (event, url) => { if (!isLocalOverlayUrl(url)) event.preventDefault(); });
   verticalWindow.setAspectRatio(9 / 16);
   verticalWindow.once('ready-to-show', () => { if (verticalWindow && !verticalWindow.isDestroyed()) { verticalWindow.show(); verticalWindow.focus(); } });
   verticalWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription) => emitUi('verticalWindowError', { message: `No se pudo cargar el overlay vertical (${errorCode}): ${errorDescription}` }));
@@ -494,7 +638,7 @@ else {
     win.focus();
   });
   app.whenReady().then(async () => {
-    loadRuntimeSettings(); loadGiftConfig(); loadActionRules(); loadOverlayLayout();
+    loadRuntimeSettings(); loadGeminiModel(); loadGiftConfig(); loadActionRules(); loadOverlayLayout();
     const environmentGeminiKey = String(process.env.LIRIEN_GEMINI_API_KEY || process.env.GEMINI_API_KEY || '').trim();
     const clearGeminiKey = process.env.LIRIEN_GEMINI_CLEAR_API_KEY === '1';
     const legacyGenericSettings = {
@@ -512,14 +656,19 @@ else {
     delete process.env.LIRIEN_AI_API_KEY;
     const useLegacyGeneric = providerMode === 'generic' || (providerMode === 'auto' && !geminiConfigured && !environmentGeminiKey && legacyGenericConfigured);
     const getAiTimeoutMs = () => Math.max(25, runtimeSettings.aiTimeoutMs - 250);
+    geminiProvider = createGeminiProvider({ getApiKey: () => geminiCredentialStore?.getApiKey(), getModel: () => geminiModel });
+    geminiAiInterpreter = createAiInterpreter({ provider: geminiProvider, getTimeoutMs: getAiTimeoutMs });
     if (useLegacyGeneric) {
-      aiInterpreter = createAiInterpreter({ ...legacyGenericSettings, getTimeoutMs: getAiTimeoutMs });
-    } else if (geminiConfigured || environmentGeminiKey || providerMode === 'gemini') {
-      const geminiProvider = createGeminiProvider({ getApiKey: () => geminiCredentialStore?.getApiKey() });
-      aiInterpreter = createAiInterpreter({ provider: geminiProvider, getTimeoutMs: getAiTimeoutMs });
+      defaultAiInterpreter = createAiInterpreter({ ...legacyGenericSettings, getTimeoutMs: getAiTimeoutMs });
+      defaultAiProvider = 'generic';
     } else {
-      aiInterpreter = undefined;
+      defaultAiInterpreter = geminiAiInterpreter;
+      defaultAiProvider = 'gemini';
     }
+    activeAiInterpreter = defaultAiInterpreter;
+    aiProvider = defaultAiProvider;
+    aiConnectionState = geminiConfigured ? 'configured' : 'unconfigured';
+    aiError = undefined;
     music = createMusicController(runtimeSettings, (state) => {
       runtimeSettings = normalizeRuntimeSettings({ ...runtimeSettings, ...state, musicPlaying: state.musicPlaying });
       emitUi('musicState', state);
@@ -561,6 +710,12 @@ else {
   });
   ipcMain.handle('mara:status', () => ({ version: APP_VERSION, platform: process.platform, voice: tts.status().available, tts: tts.status(), overlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/index.html`, mobileOverlayUrl: `http://127.0.0.1:${OVERLAY_PORT}/lirien-overlay/mobile.html`, overlayRunning: overlayListening, overlayError, overlayPort: OVERLAY_PORT, serverState, presetState, verticalWindowOpen: Boolean(verticalWindow && !verticalWindow.isDestroyed()), verticalWindowSize: { width: 360, height: 640 }, outputResolution: '1080x1920', outputAspectRatio: '9:16', tiktokConnected, liveConnectionState, eventStreamReady, connection: liveConnectionState, connectionMode, liveUsername: `@${liveUsername}`, followerCount: liveState.followerCount || 0, sessionState, preset: SESSION_PRESET, tiktokAuth: publicTikTokAuthStatus(tiktokAuth?.status?.() || {}) }));
   ipcMain.handle('mara:get-settings', () => runtimeSettings);
+  ipcMain.handle('mara:ai-status', () => getAiStatus());
+  ipcMain.handle('mara:ai-configure', (_event, input) => configureAi(input || {}));
+  ipcMain.handle('mara:ai-reset', () => resetAi());
+  ipcMain.handle('mara:ai-connection-test', () => testAiConnection());
+  ipcMain.handle('mara:ai-models', () => listAiModels());
+  ipcMain.handle('mara:ai-test', () => testAiResponse());
   ipcMain.handle('mara:get-diagnostics', () => {
     const engineState = experienceEngine?.getState?.() || {};
     const manager = engineState.sessions || { counts: {}, sessions: [], transitions: [] };

@@ -77,7 +77,7 @@ function createGeminiCredentialStore({ app, safeStorage, fsImpl = fs, processId 
     return Boolean(getApiKey());
   }
 
-  return { initialize, getApiKey, isConfigured, clear };
+  return { initialize, save, getApiKey, isConfigured, encryptionAvailable, clear };
 }
 
 module.exports = { createGeminiCredentialStore };

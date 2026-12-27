@@ -129,6 +129,48 @@ test('envía Interactions API con modelo y store:false, y extrae solo texto de m
   assert.equal(body.input.includes('userId'), false);
 });
 
+test('lista modelos compatibles y valida acceso al modelo sin filtrar la API key en resultados', async () => {
+  const requests = [];
+  const provider = createGeminiProvider({
+    apiKey: 'test-only-google-key-not-real',
+    model: 'gemini-3.8-flash',
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      return {
+        ok: true,
+        status: 200,
+        json: async () => url.endsWith('/models')
+          ? { models: [
+            { name: 'models/gemini-3.8-flash', displayName: 'Gemini Flash', description: 'Texto', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/embedding-001', displayName: 'Embedding', supportedGenerationMethods: ['embedContent'] },
+          ] }
+          : { name: 'models/gemini-3.8-flash', displayName: 'Gemini Flash', supportedGenerationMethods: ['generateContent'] },
+      };
+    },
+  });
+
+  const models = await provider.listModels();
+  const connection = await provider.checkConnection();
+  const status = await provider.status();
+
+  assert.deepEqual(models.map((model) => model.name), ['gemini-3.8-flash']);
+  assert.equal(connection.model, 'gemini-3.8-flash');
+  assert.equal(connection.displayName, 'Gemini Flash');
+  assert.equal(status.configured, true);
+  assert.equal(Object.hasOwn(status, 'apiKey'), false);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].url, `${require('./gemini-provider.cjs').GEMINI_API_BASE_URL}/models`);
+  assert.equal(requests[1].url, `${require('./gemini-provider.cjs').GEMINI_API_BASE_URL}/models/gemini-3.8-flash`);
+  assert.equal(requests[0].options.headers['x-goog-api-key'], 'test-only-google-key-not-real');
+
+  const nonGenerative = createGeminiProvider({
+    apiKey: 'test-only-google-key-not-real',
+    model: 'embedding-001',
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ name: 'models/embedding-001', supportedGenerationMethods: ['embedContent'] }) }),
+  });
+  await assert.rejects(nonGenerative.checkConnection(), { message: 'GEMINI_MODEL_NOT_GENERATIVE' });
+});
+
 test('errores y timeout del proveedor conservan el fallback local MARA', async () => {
   const fallback = { fullText: 'Respuesta local MARA.', shortText: 'Respuesta local.' };
   const failed = createAiInterpreter({ provider: async () => { throw new Error('GEMINI_HTTP_503'); }, timeoutMs: 100 });
@@ -161,6 +203,8 @@ test('el almacén delega el cifrado a safeStorage (stub) y persiste ciphertext, 
   try {
     const store = createGeminiCredentialStore({ app, safeStorage });
     assert.equal(store.initialize({ apiKey: secret }), true);
+    assert.equal(store.encryptionAvailable(), true);
+    assert.equal(store.save(secret), true);
     assert.equal(store.getApiKey(), secret);
     const persisted = fs.readFileSync(credentialPath);
     assert.equal(persisted.includes(Buffer.from(secret)), false);

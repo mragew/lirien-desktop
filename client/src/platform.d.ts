@@ -28,6 +28,9 @@ declare global {
   interface MaraActionRule { id: string; name: string; type: string; enabled: boolean; giftId?: string; giftName?: string; cards: number; responseMode: "brief" | "extended" | "deep"; questionMode: "base" | "random"; priority: "null" | "low" | "medium" | "high" | "immediate"; queueMove: number; cooldownSec: number; animation: string; tts: boolean; immediate: boolean; threshold: number; }
   interface LirienRuntimeSettings { voice: "local" | "silent"; responseMode: "brief" | "extended"; responseDuration: number; animationIntensity: "soft" | "standard" | "high"; fanClubEnabled: boolean; autoResponse: boolean; eventCooldown: number; socialInviteRate?: number; ttsSpeed?: number; ttsVolume: number; cardIntervalMs: number; readingRecoveryMs: number; queueWaitTimeoutMs: number; aiTimeoutMs: number; ttsTimeoutMs: number; maxSessionMs: number; musicEnabled: boolean; musicVolume: number; musicDuckedVolume: number; musicTrack: string; musicLoop: boolean; musicPlaying: boolean; }
   interface LirienMusicState { musicEnabled: boolean; musicVolume: number; musicDuckedVolume: number; musicTrack: string; musicLoop: boolean; musicPlaying: boolean; musicDucked: boolean; effectiveVolume: number; }
+  interface MaraAiStatus { provider: string; model: string; configured: boolean; secureStorage: boolean; connectionState: string; error?: string; }
+  interface MaraAiModel { name: string; displayName: string; description: string; }
+  interface MaraAiResponse { fullText?: string; shortText?: string; advice?: string; aiSource?: string; aiStatus?: string; latencyMs?: number; }
   interface LirienEventDiagnostics {
     generatedAt: number;
     eventStats: { received: number; processed: number; duplicatesIgnored: number; failed: number; countsByType: Record<string, number>; recentEvents: Array<{ eventId: string; eventType: string; source: string; userId: string; receivedAt: number; processedAt?: number; state: string; durationMs: number; reasonCode?: string }> };
@@ -44,6 +47,12 @@ declare global {
     __MANUS_CONFIG__?: { projectId: string; oauthPortalUrl: string; apiUrl: string; apiBrowserKey: string };
     maraDesktop?: {
       getStatus?: () => Promise<MaraDesktopStatus>;
+      getAiStatus?: () => Promise<MaraAiStatus>;
+      configureAi?: (config: { apiKey: string; model: string }) => Promise<{ ok: boolean; status: MaraAiStatus; error?: string }>;
+      resetAi?: () => Promise<{ ok: boolean; status: MaraAiStatus; error?: string }>;
+      testAiConnection?: () => Promise<{ ok: boolean; status: MaraAiStatus; latencyMs?: number; model?: string; error?: string }>;
+      getAiModels?: () => Promise<{ ok: boolean; status: MaraAiStatus; models: MaraAiModel[]; error?: string }>;
+      testAi?: () => Promise<{ ok: boolean; status: MaraAiStatus; response: MaraAiResponse }>;
       getSettings?: () => Promise<LirienRuntimeSettings>;
       setSettings?: (settings: LirienRuntimeSettings) => Promise<{ ok: boolean; settings: LirienRuntimeSettings }>;
       getDiagnostics?: () => Promise<LirienEventDiagnostics>;

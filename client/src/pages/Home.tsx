@@ -3,6 +3,7 @@ import { Activity, Check, Clipboard, ExternalLink, Eye, Info, Link2, LoaderCircl
 import Overlay from "./Overlay";
 import { cardForName } from "./Overlay";
 import ActionRulesPanel from "../components/ActionRulesPanel";
+import AiControlPanel from "../components/AiControlPanel";
 import EventDiagnostics from "../components/EventDiagnostics";
 import { connectionLabel, initialMaraOverlayState, type MaraConnectionState, type MaraOverlayState } from "../mara-state";
 import { oracleIdentity } from "../oracle/OracleIdentity";
@@ -187,6 +188,7 @@ export default function Home() {
         <label className="admin-input-label">TRANSPORTE DE EVENTOS<div className="server-mode-card"><b>SERVER</b><small>Servidor local LIRIEN + conexión LIVE. El fallback técnico se mantiene interno.</small></div></label>
         <div className="admin-actions"><button className="admin-primary" onClick={connectLive} disabled={connecting || !tiktokAuth.connected}><Wifi size={15} /> {connecting ? "INICIANDO EXPERIENCIA..." : "CONECTAR LIVE"}</button>{(status.tiktokConnected || status.connection === "searching") && <button className="admin-danger" onClick={disconnectLive}><WifiOff size={15} /> DESCONECTAR</button>}</div>
         <div className={`admin-status status-${status.liveConnectionState || "waiting"}`}><span /> {connectionLabel(status.liveConnectionState || "waiting")}<small>{status.tiktokConnected ? status.liveUsername : "Overlay independiente"}</small></div>
+        <AiControlPanel />
         <div className="admin-divider" />
         <div className="admin-panel-heading compact"><div><span className="eyebrow">PRESET</span><h2>{oracleIdentity.publicName} Vertical TikTok</h2></div><Zap size={17} /></div>
         <p className="admin-copy">El preset está cargado antes del LIVE y controla la experiencia pública. La administración permanece en este Control Room.</p>
